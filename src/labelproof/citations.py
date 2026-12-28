@@ -116,6 +116,11 @@ class Source:
             at = self._norm.find(needle, at + 1)
         return out
 
+    def has_in_other_capitals(self, quote: str) -> bool:
+        needle = normalise(quote)[0].strip().lower()
+        hit = self._scan(self._norm.lower(), needle) if needle else None
+        return bool(hit and hit[2])
+
     @staticmethod
     def _scan(haystack: str, needle: str) -> tuple[int, int, bool] | None:
         """First occurrence that does not cut a token, else the first occurrence."""

@@ -29,7 +29,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.5.0"
+RULESET_VERSION = "1.6.0"
 
 
 class Severity(StrEnum):
@@ -122,7 +122,11 @@ class _Checker:
         return m
 
     def cited_text(self, path: str, value: str, quote: str) -> None:
-        self.quote(path, quote)
+        if self.src.find(quote) is None and self.src.has_in_other_capitals(quote):
+            # No name, form, route or company becomes a different one through its capitals. Every other quote stays exact.
+            self.add("CIT-04", path, f"quote differs from the source in capital letters: {quote[:120]!r}", Severity.WARN)
+        else:
+            self.quote(path, quote)
         words = _words(value)
         # Joined as well as split: "contra-\nindicated" is one word, "BRAND- generic" is two.
         if not words or not words <= _words(quote) | _words(quote, join_hyphens=True):

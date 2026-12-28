@@ -1,6 +1,6 @@
 # Guardrails and scoring specification
 
-Ruleset 1.5.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/scoring.py`.
+Ruleset 1.6.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/scoring.py`.
 
 ## What this layer proves
 
@@ -36,6 +36,7 @@ The model is never asked how confident it is. "Low confidence" means a named rul
 | CIT-01 | block | The quote is not in the source |
 | CIT-02 | block | The quote starts or ends inside a number or word: `5 mg` taken from `2.5 mg` |
 | CIT-03 | block | The value's words are not in its quote, or an ingredient is not named in the document |
+| CIT-04 | warn | The quote for a name, company, dosage form or route differs from the source only in capital letters |
 
 **Matching.** Try the exact text, then compare after undoing extraction typography: whitespace runs, soft
 hyphens, zero-width characters, ligatures, curly quotes, dash variants, and hyphens between letters.
@@ -149,7 +150,7 @@ starting positions, to be confirmed after the dev run and **before** the test sp
 
 ## 5. Measured results
 
-Fault injection, 2026-12-28, ruleset 1.5.0, on `pdfplumber` text of 550 official DailyMed PDFs. Each fault corrupts one thing in an
+Fault injection, 2026-12-28, ruleset 1.5.0 (1.6.0 only turns some CIT-01 findings on names into CIT-04 warnings), on `pdfplumber` text of 550 official DailyMed PDFs. Each fault corrupts one thing in an
 otherwise correct record. Cells show caught / applied. No model was involved.
 
 | Fault | Dev, 50 labels | Test, 500 labels | Main rule |

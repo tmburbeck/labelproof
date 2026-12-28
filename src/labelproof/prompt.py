@@ -8,7 +8,7 @@ from pathlib import Path
 
 from labelproof.models import Extraction
 
-VERSION = "v5"
+VERSION = "v6"
 SYSTEM = (Path(__file__).parent / "prompts" / f"{VERSION}.md").read_text(encoding="utf-8")
 MAX_DOSES = 10
 NUMBER = r"^(([0-9]{1,3}(,[0-9]{3})+|[0-9]{1,7})(\.[0-9]{1,6})?|\.[0-9]{1,6}|([0-9]{1,3}-)?[0-9]/[0-9])$"

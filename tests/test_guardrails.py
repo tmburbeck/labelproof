@@ -83,6 +83,17 @@ def test_a_quote_that_stops_before_the_denominator_is_blocked(good, text):
     assert rules(good, text) == {"UNIT-03"}
 
 
+def test_capitals_in_a_name_only_warn_but_stay_exact_elsewhere(good, text):
+    good["labeler"] = {"value": "ACME LABS", "quote": "ACME LABS INC."}
+    r = verify(good, text)
+    assert [f.rule for f in r.findings] == ["CIT-04"] and r.verdict is Verdict.ACCEPTED_WITH_WARNINGS
+    good["labeler"] = {"value": "ACME LAB", "quote": "ACME LAB"}  # still may not cut a word
+    assert "CIT-01" in rules(good, text)
+    good["labeler"] = None
+    ing(good)["quote"] = ing(good)["quote"].upper()
+    assert "CIT-01" in rules(good, text)
+
+
 def test_a_bare_quote_with_two_meanings_cannot_support_a_strength_without_its_denominator(good, text):
     text += "\nEach mL contains digoxin 7 mcg. Inject 7 mcg once."
     ing(good).update(quote="7 mcg", value="7", per_value=None, per_unit=None)

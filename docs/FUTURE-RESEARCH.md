@@ -3,17 +3,20 @@
 Ways to improve quality that are outside the current plan. Nothing here is needed to finish the project, and nothing here has been tested.
 **The project's budget is $0.** Ideas that cost money are listed separately so that the choice is explicit.
 
-## What we have seen so far
+## What we have tried so far
 
-From the first 10-label run on Qwen3 4B, a small free model (prompt v2, development labels, still running when this was written):
+All on the same 10 development labels, so every figure is rough.
 
-| Problem | Seen on | Already being tried |
-|---|---|---|
-| Reuses the prompt's example sentence as if it were in the label | 2 labels | Prompt v3 |
-| Repeats the same product until the output limit | 1 label | Lower output limit, which saves time but does not fix it |
-| Drops the "per mL" from a strength, or puts the drug's name in the unit | 2 labels | Prompt v3 |
+| Setup | Accepted | Strength F1 | Median time per label |
+|---|---|---|---|
+| Qwen3 4B, prompt v2 | 1 | 0.14 | 13 min |
+| Granite 4.0 Tiny, prompt v3 | 0 | 0.19 | 2 min |
+| Qwen3.5 4B, prompt v3 | 0 | 0.44 | 7 min |
+| Qwen3.5 4B, prompt v5 | 5 | 0.89 | 7 min |
 
-The rules blocked all of these. They cost accepted records, not correctness.
+**The answer format mattered as much as the model.** From v3 to v5 the model stayed the same. What changed: the quote is written before the numbers, number and unit
+fields accept only numbers and known units, and a unit is copied as printed (`mg/5 mL`) instead of being taken apart. Two rules that misread
+correct strengths were also fixed, so part of the rise in accepted labels comes from the rules.
 
 ## Free ideas
 

@@ -26,10 +26,10 @@ uv run python -m labelproof.load --dsn $env:LABELPROOF_DSN --split dev --cases d
 
 ## Run
 
-Start the model in one window and leave it open. The first start downloads 2.5 GB.
+Start the model in one window and leave it open. The first start downloads 2.7 GB.
 
 ```powershell
-llama-server -hf Qwen/Qwen3-4B-GGUF:Q4_K_M -c 32768 -np 1 --reasoning off --cache-ram 0
+llama-server -hf unsloth/Qwen3.5-4B-GGUF:Q4_K_M -c 32768 -np 1 --reasoning off --cache-ram 0
 ```
 
 **Keep `--cache-ram 0`.** Without it, llama.cpp saves up to 8 GB of old prompts on top of the model, which is too much for a 16 GB computer: in
@@ -40,6 +40,8 @@ In a second window, set `LABELPROOF_DSN` again, then:
 ```powershell
 uv run labelproof run dev-4b --split dev --limit 5
 ```
+
+Allow about 7 minutes per label. Avoid heavy work on the computer meanwhile: it can halve the speed.
 
 **To stop, press Ctrl+C. To continue, run the same command.** Finished labels are never repeated. After a crash or power cut, the label that was
 being read waits until its lease ends, 35 minutes by default.

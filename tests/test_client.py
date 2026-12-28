@@ -87,8 +87,8 @@ def test_claude_answer_is_read_and_the_label_goes_through_stdin(fake_claude, goo
     assert json.loads(r.text) == good and r.stop_reason == "end_turn" and r.model == "m-1"
     assert (r.input_tokens, r.cache_read_tokens, r.output_tokens, r.cost_usd) == (5, 11, 7, 0.0)
     d = fake_claude.dir
-    assert (d / "stdin").read_text() == "LABEL TEXT" and "LABEL TEXT" not in (d / "args").read_text()
-    args = (d / "args").read_text().split("\n")
+    assert (d / "stdin").read_text(encoding="utf-8") == "LABEL TEXT" and "LABEL TEXT" not in (d / "args").read_text(encoding="utf-8")
+    args = (d / "args").read_text(encoding="utf-8").split("\n")
     assert args[args.index("--tools") + 1] == ""  # the model gets no tools
 
 

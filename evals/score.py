@@ -23,7 +23,7 @@ HERE = Path(__file__).parent
 
 
 def read_jsonl(path: Path) -> list[dict]:
-    with path.open() as f:
+    with path.open(encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
 
 
@@ -100,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
         cases = read_jsonl(args.cases)
         if not cases:
             raise ValueError(f"{args.cases} has no cases")
-        pricing = json.loads((HERE / "pricing.json").read_text())["models"]
+        pricing = json.loads((HERE / "pricing.json").read_text(encoding="utf-8"))["models"]
         results = {}
         for spec in args.run:
             name, sep, path = spec.partition("=")
@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
             if model is not None and model not in pricing:
                 print(f"note: no price for {model!r}; cost not computed", file=sys.stderr)
             results[name] = {"model": model, **score_run(cases, preds, pricing.get(model))}
-        baseline = json.loads(args.baseline.read_text()) if args.baseline else {}
+        baseline = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else {}
         if args.baseline and (missing := set(results) - set(baseline)):
             raise ValueError(f"baseline has no run named {sorted(missing)}")
     except (OSError, ValueError, KeyError) as e:  # JSONDecodeError is a ValueError
@@ -120,10 +120,10 @@ def main(argv: list[str] | None = None) -> int:
     print(matrix(results))
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(json.dumps(results, indent=2, default=str) + "\n")
+        args.out.write_text(json.dumps(results, indent=2, default=str) + "\n", encoding="utf-8")
     if not args.gate:
         return 0
-    gates, failed = json.loads((HERE / "gates.json").read_text()), False
+    gates, failed = json.loads((HERE / "gates.json").read_text(encoding="utf-8")), False
     for name, r in results.items():
         fails = check_gates(r, gates, baseline.get(name))
         failed |= bool(fails)

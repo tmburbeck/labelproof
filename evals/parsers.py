@@ -28,7 +28,7 @@ _marker: dict = {}
 
 def pdftotext(pdf: str) -> list:
     """No table model: each page is one grid, split where the layout leaves two or more spaces."""
-    text = subprocess.run(["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True, check=True).stdout
+    text = subprocess.run(["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     return [[re.split(r"\s{2,}", line.strip()) for line in page.splitlines() if line.strip()] for page in text.split("\f")]
 
 
@@ -104,16 +104,16 @@ def _one(job: tuple[str, str]) -> dict:
         raise  # our setup is broken; that says nothing about the parser
     except Exception as e:  # noqa: BLE001 - a parser crash is a result, not a reason to stop
         tables, error = [], f"{type(e).__name__}: {e}"[:200]
-    pages = re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", pdf], check=False, capture_output=True, text=True).stdout)
+    pages = re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", pdf], check=False, capture_output=True, text=True, encoding="utf-8").stdout)
     return {"paper": Path(pdf).stem, "seconds": time.perf_counter() - t0, "pages": int(pages[1]), "error": error, "tables": tables}
 
 
 def run(a: argparse.Namespace) -> None:
     papers = list(dict.fromkeys(t["paper"] for t in a.truth))
     dist = PARSERS[a.parser][1]
-    version = md.version(dist) if dist else subprocess.run(["pdftotext", "-v"], check=False, capture_output=True, text=True).stderr.split("\n")[0]
+    version = md.version(dist) if dist else subprocess.run(["pdftotext", "-v"], check=False, capture_output=True, text=True, encoding="utf-8").stderr.split("\n")[0]
     a.out.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(a.workers) as pool, (a.out / f"{a.parser}.jsonl").open("w") as f:
+    with ProcessPoolExecutor(a.workers) as pool, (a.out / f"{a.parser}.jsonl").open("w", encoding="utf-8") as f:
         f.write(json.dumps({"parser": a.parser, "version": version, "workers": a.workers}) + "\n")
         for r in pool.map(_one, [(a.parser, str(a.work / f"{p}.pdf")) for p in papers]):
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -133,7 +133,7 @@ def score(a: argparse.Namespace) -> None:
     result = {}
     print("| Parser | Version | Cell F1 | Association (95% CI) | Row integrity | Seconds per page | Failures |\n|---|---|---|---|---|---|---|")
     for path in sorted(a.out.glob("*.jsonl")):
-        head, *rows = map(json.loads, path.read_text().splitlines())
+        head, *rows = map(json.loads, path.read_text(encoding="utf-8").splitlines())
         by = {r["paper"]: r for r in rows}
         per = {t["table_id"]: {"paper": t["paper"], **score_table(t["rows"], t["header_rows"], by[t["paper"]]["tables"])} for t in a.truth}
         mean = {m: statistics.fmean(s[m] for s in per.values() if s[m] is not None) for m in METRICS}
@@ -143,7 +143,7 @@ def score(a: argparse.Namespace) -> None:
         result[head["parser"]] = {**head, **mean, "association_ci": [lo, hi], "seconds_per_page": spp, "failures": fails, "tables": per}
         print(f"| {head['parser']} | {head['version']} | {mean['cell_f1']:.3f} | {mean['association']:.3f} ({lo:.3f}-{hi:.3f}) | "
               f"{mean['row_integrity']:.3f} | {spp:.2f} | {fails} |")
-    (a.out / "scores.json").write_text(json.dumps(result, indent=1) + "\n")
+    (a.out / "scores.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
 
 
 def main() -> int:
@@ -155,7 +155,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=Path("runs/parsers"))
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args()
-    a.truth = [json.loads(line) for line in a.truth.read_text().splitlines()]
+    a.truth = [json.loads(line) for line in a.truth.read_text(encoding="utf-8").splitlines()]
     if a.step == "run":
         if not a.parser:
             ap.error("run needs --parser")

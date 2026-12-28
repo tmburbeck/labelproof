@@ -8,8 +8,8 @@ from pathlib import Path
 
 from labelproof.models import Extraction
 
-VERSION = "v1"
-SYSTEM = (Path(__file__).parent / "prompts" / f"{VERSION}.md").read_text()
+VERSION = "v2"
+SYSTEM = (Path(__file__).parent / "prompts" / f"{VERSION}.md").read_text(encoding="utf-8")
 SCHEMA = Extraction.model_json_schema()
 PART = "This is part {n} of {total} of a longer label. Extract only what this part says; null and empty lists are normal here.\n"
 

@@ -147,7 +147,7 @@ class ClaudeCLI:
         try:
             # An empty folder: no project files or CLAUDE.md can reach the model.
             with tempfile.TemporaryDirectory() as cwd:
-                p = subprocess.run(cmd, check=False, input=user, capture_output=True, text=True, timeout=self.timeout, cwd=cwd)
+                p = subprocess.run(cmd, check=False, input=user, capture_output=True, text=True, encoding="utf-8", timeout=self.timeout, cwd=cwd)
             d = json.loads(p.stdout)
             used = d.get("modelUsage") or {}
             if len(used) == 1:

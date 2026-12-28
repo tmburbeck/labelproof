@@ -35,7 +35,7 @@ class RunStopped(RuntimeError):
 
 def _git() -> tuple[str, bool]:
     def out(*a: str) -> str:
-        return subprocess.run(["git", *a], capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run(["git", *a], capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
     try:
         return out("rev-parse", "HEAD"), bool(out("status", "--porcelain", "--untracked-files=no"))
     except (OSError, subprocess.CalledProcessError):

@@ -21,3 +21,8 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+preview = true
+
+[tool.ruff.lint]
+explicit-preview-rules = true
+extend-select = ["PLW1514"]  # Windows does not default to UTF-8

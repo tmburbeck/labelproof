@@ -1,6 +1,6 @@
 # Guardrails and scoring specification
 
-Ruleset 1.2.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/scoring.py`.
+Ruleset 1.3.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/scoring.py`.
 
 ## What this layer proves
 
@@ -28,6 +28,7 @@ The model is never asked how confident it is. "Low confidence" means a named rul
 | ENV-01 | block | Stop reason is not `end_turn` (`max_tokens`, `refusal`, `schema_enforcement_failed`, and so on), even if the JSON parses |
 | ENV-02 | block | Output is not valid JSON, or does not match the schema. Unknown keys fail |
 | ENV-03 | block | Any non-space source character was in no chunk sent to the model |
+| ENV-04 | block | Two parts of a split label gave different labelers, or put one NDC on two products |
 
 ### Citations
 | Rule | Severity | Fails when |
@@ -143,7 +144,7 @@ starting positions, to be confirmed after the dev run and **before** the test sp
 
 ## 5. Measured results
 
-Fault injection, 2026-12-28, ruleset 1.2.0, on `pdfplumber` text of 550 official DailyMed PDFs. Each fault corrupts one thing in an otherwise
+Fault injection, 2026-12-28, ruleset 1.2.0 (1.3.0 only adds ENV-04, which needs a split label), on `pdfplumber` text of 550 official DailyMed PDFs. Each fault corrupts one thing in an otherwise
 correct record. Cells show caught / applied. No model was involved.
 
 | Fault | Dev, 50 labels | Test, 500 labels | Main rule |

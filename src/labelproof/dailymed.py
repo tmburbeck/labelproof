@@ -165,7 +165,7 @@ def quotas() -> dict[tuple[str, str], int]:
 
 
 def pdf_text(path: Path) -> str:
-    return subprocess.run(["pdftotext", str(path), "-"], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(["pdftotext", str(path), "-"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
 
 
 def versions_match(root: etree._Element, text: str) -> bool:
@@ -190,7 +190,7 @@ def remove_product_data(text: str) -> str:
 
 
 def sample(work: Path, manifests: Path) -> None:
-    idx = json.loads((work / "index.json").read_text())
+    idx = json.loads((work / "index.json").read_text(encoding="utf-8"))
     order = sorted(idx["labels"], key=lambda r: _digest("order", r["setid"]))
     need, used, rejected = quotas(), Counter(), Counter()
     chosen: list[dict] = []
@@ -260,7 +260,7 @@ def sample(work: Path, manifests: Path) -> None:
     manifests.mkdir(parents=True, exist_ok=True)
     for split in SIZES:
         rows = sorted((c for c in chosen if c["split"] == split), key=lambda c: c["doc_id"])
-        (manifests / f"{split}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        (manifests / f"{split}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     summary = {
         "seed": SEED, "index_date": idx["db_published_date"], "index_labels": len(idx["labels"]),
         "xml_scanned": scanned, "rejected": dict(rejected.most_common()),
@@ -275,7 +275,7 @@ def sample(work: Path, manifests: Path) -> None:
         } for split in SIZES},
         "shared_ingredients": len(set.intersection(*({i for c in chosen if c["split"] == s for i in c["ingredients"]} for s in SIZES))),
     }
-    (manifests / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (manifests / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
 
 
@@ -302,7 +302,7 @@ def _case(work: Path, row: dict) -> str:
 
 def build(work: Path, manifests: Path, out_root: Path) -> None:
     for split in SIZES:
-        rows = [json.loads(line) for line in (manifests / f"{split}.jsonl").read_text().splitlines()]
+        rows = [json.loads(line) for line in (manifests / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()]
         with ProcessPoolExecutor() as pool:
             lines = list(pool.map(partial(_case, work), rows, chunksize=4))
         save(out_root / split / "cases.jsonl" if split == "test" else out_root / "dev" / "pdf-cases.jsonl",

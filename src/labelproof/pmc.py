@@ -94,7 +94,7 @@ def usable(rows: list[list[str]], head: int) -> bool:
 
 def two_column(pdf: Path) -> bool:
     """True if most text pages have lines starting in both halves with an empty gutter between them."""
-    out = subprocess.run(["pdftotext", "-bbox-layout", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["pdftotext", "-bbox-layout", str(pdf), "-"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     root = etree.fromstring(out.encode(), etree.XMLParser(recover=True))
     yes = total = 0
     for page in root.iter("{*}page"):
@@ -173,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{len(chosen)} tables from {len(seen)} papers {dict(why)}", file=sys.stderr, flush=True)
     chosen = chosen[:a.tables]
     a.manifests.mkdir(parents=True, exist_ok=True)
-    (a.manifests / "tables.jsonl").write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in chosen))
+    (a.manifests / "tables.jsonl").write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in chosen), encoding="utf-8")
     print(f"{len(chosen)} tables, {len({c['paper'] for c in chosen})} papers")
     return 0
 

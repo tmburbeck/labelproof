@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
             elif a.cmd == "export":
                 rows = export(conn, a.name)
                 a.out.parent.mkdir(parents=True, exist_ok=True)
-                a.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+                a.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
                 print(f"{len(rows)} labels written to {a.out}")
             elif a.action == "list":
                 for row in triage.letters(conn, a.run):
@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(triage.payload(conn, a.id), indent=1, ensure_ascii=False))
             else:
                 done = {"requeue": "requeued", "correct": "corrected", "discard": "discarded"}[a.action]
-                fixed = json.loads(a.file.read_text()) if a.action == "correct" else None
+                fixed = json.loads(a.file.read_text(encoding="utf-8")) if a.action == "correct" else None
                 triage.resolve(conn, a.id, done, a.by, a.note, fixed)
                 print(f"letter {a.id} {done}")
     except KeyboardInterrupt:

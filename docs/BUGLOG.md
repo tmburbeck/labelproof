@@ -107,11 +107,26 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 **23.** Fix: `boxes.py` finds the bars, and COV-01 blocks if no boxed warning was extracted. Now 143 of 144 are found, with no false hit on 356 others. Test: `tests/test_boxes.py`.
 **24.** Fix: the source text now comes from `pdfplumber` (ADR-001).
 
+## Phase 3, 2026-12-28
+
+| # | Bug | Direction | Found by |
+|---|---|---|---|
+| 25 | A worker could claim jobs from another run, so one model's results could be filed under another's name | Benchmark | Reading the schema while writing the worker |
+| 26 | `<\|im_end\|>` inside a label was read by the model server as a real control token, not as text | Escape | Probing the real server |
+| 27 | Merging the parts of a split label changed the order of the items | Neither | Its own test |
+| 28 | Files were read without naming an encoding. On Windows, `®` and `µ` would have been misread | Both | Writing the Windows instructions |
+| 29 | Prompt v1's own example quoted `NDC 99999-123-30`, so the model wrote `NDC ` where the label prints `NDC:`, and correct records were blocked | False alarm | First real run |
+
+**25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
+`test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
+**28.** Every read and write names UTF-8. A lint rule, PLW1514, catches most new cases. **29.** Prompt v2 asks for the bare value as the quote.
+The rule itself was right and did not change.
+
 ## Open
 
 | Issue | Direction | Plan |
 |---|---|---|
 | Correctly quoted wrong fact passes every rule | Escape | 4.1, 4.4 |
 | Omitted product passes | Escape | 4.2 |
-| Contraindications heading not found: 14 of 473 test labels | Escape | 3.4 |
+| Contraindications heading not found: 14 of 473 test labels | Escape | Phase 4 |
 | The stand-in for a perfect answer still omits something on 47 of 436 accepted test labels, mostly contraindications, dosage form and strength. The stand-in is a simple text search, so a model may do better, but the 2% gate is unproven | Benchmark | Before 5.1 |

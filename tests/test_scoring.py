@@ -81,7 +81,7 @@ def test_wilson():
 
 
 def test_cost_crosses_the_long_prompt_tier():
-    price = json.loads((ROOT / "evals/pricing.json").read_text())["models"]["claude-haiku-5-5"]
+    price = json.loads((ROOT / "evals/pricing.json").read_text(encoding="utf-8"))["models"]["claude-haiku-5-5"]
     assert cost_usd({"input_tokens": 100_000}, price) == pytest.approx(0.01)
     assert cost_usd({"input_tokens": 60_000, "cache_read_input_tokens": 60_000}, price) == pytest.approx(0.033)
     assert cost_usd({"input_tokens": 100_000, "batch": True}, price) == pytest.approx(0.005)
@@ -92,7 +92,7 @@ def cli(tmp_path, case, pred, *args):
     c.write_text(json.dumps(case) + "\n")
     p.write_text(pred if isinstance(pred, str) else json.dumps(pred) + "\n")
     return subprocess.run([sys.executable, ROOT / "evals/score.py", "--cases", c, "--run", f"r={p}", *args],
-                          capture_output=True, text=True, check=False)
+                          capture_output=True, text=True, encoding="utf-8", check=False)
 
 
 def test_cli_exit_codes(tmp_path, case, good):

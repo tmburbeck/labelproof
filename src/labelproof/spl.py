@@ -180,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     seen, failed = set(), 0
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    with args.out.open("w") as f:
+    with args.out.open("w", encoding="utf-8") as f:
         for path in sorted(args.xml_dir.glob("*.xml")):
             try:
                 c = case(path)

@@ -1,0 +1,61 @@
+# Run it on your own computer
+
+Everything here is free and stays on the computer. The Windows steps have not been tested yet: they were written on Linux, where the same
+commands work. Allow about 5 GB of disk.
+
+## Set up once (Windows, in PowerShell)
+
+```powershell
+winget install astral-sh.uv
+winget install Git.Git
+winget install llama.cpp
+winget install PostgreSQL.PostgreSQL.17
+```
+
+Open a new PowerShell window. The PostgreSQL installer may ask you to choose a password; it replaces `PASSWORD` below.
+
+```powershell
+git clone https://github.com/tmburbeck/labelproof
+cd labelproof
+uv sync
+uv run python -c "import gzip,pathlib as p; p.Path('data/dev').mkdir(parents=True,exist_ok=True); p.Path('data/dev/pdf-cases.jsonl').write_bytes(gzip.open('benchmark/dev.jsonl.gz').read())"
+$env:LABELPROOF_DSN = "postgresql://postgres:PASSWORD@localhost/labelproof"
+uv run python -c "import os,psycopg,pathlib as p; d=os.environ['LABELPROOF_DSN']; psycopg.connect(d.rsplit('/',1)[0]+'/postgres',autocommit=True).execute('CREATE DATABASE labelproof'); psycopg.connect(d,autocommit=True).execute(p.Path('db/schema.sql').read_text())"
+uv run python -m labelproof.load --dsn $env:LABELPROOF_DSN --split dev --cases data/dev/pdf-cases.jsonl
+```
+
+## Run
+
+Start the model in one window and leave it open. The first start downloads 2.5 GB.
+
+```powershell
+llama-server -hf Qwen/Qwen3-4B-GGUF:Q4_K_M -c 32768 -np 1 --reasoning off
+```
+
+In a second window, set `LABELPROOF_DSN` again, then:
+
+```powershell
+uv run labelproof run dev-4b --split dev --limit 5
+```
+
+**To stop, press Ctrl+C. To continue, run the same command.** Finished labels are never repeated. After a crash or power cut, the label that was
+being read waits until its lease ends, 35 minutes by default.
+
+## Look at the results
+
+```powershell
+uv run labelproof status dev-4b
+uv run labelproof letters list --run dev-4b
+uv run labelproof letters show 1          # each failed claim beside the source text
+uv run labelproof export dev-4b --out runs/dev-4b.jsonl
+uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run dev-4b=runs/dev-4b.jsonl
+```
+
+A letter is settled with `requeue`, `discard`, or `correct --file fixed.json`, each with `--by` and `--note`. `letters payload 1` prints the
+record to edit. A correction has to pass the same rules as the model.
+
+## Cost
+
+A run with no budget refuses to start if a paid API key is set, and only accepts a model server on the same computer. `--claude MODEL` uses a
+Claude subscription instead, which counts against your plan's limits. If you have turned on paid extra usage for your plan, turn it off first:
+this program cannot see that setting.

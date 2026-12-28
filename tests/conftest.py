@@ -97,7 +97,7 @@ def new_database(server) -> str:
         c.execute(f"CREATE DATABASE {name}")
     dsn = f"host={server} user=admin dbname={name}"
     with psycopg.connect(dsn, autocommit=True) as c:
-        c.execute(SCHEMA.read_text())
+        c.execute(SCHEMA.read_text(encoding="utf-8"))
     return dsn
 
 

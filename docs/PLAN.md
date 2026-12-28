@@ -89,8 +89,8 @@ inferred from a source-NDC entry in the XML.
 
 ## Phase 5: Benchmark
 
-- [ ] 5.1 Small local model with a strict prompt on the 500 test labels
-- [ ] 5.2 Larger local reasoning model on the same labels, prompt and rules; Claude on a 50-label sample
+- [ ] 5.1 Small local model with a strict prompt on 150 of the 500 test labels, [chosen in advance](LIMITATIONS.md)
+- [ ] 5.2 Larger local reasoning model on the first 50 of those labels, same prompt and rules, compared on those 50 only; Claude on the same 50
 - [ ] 5.3 Published matrix: accuracy, silent error, latency, tokens, and list-price cost for comparison
 - [ ] 5.4 CI: rescore stored dev outputs on every pull request, with no model calls; fresh runs by hand
 - [ ] 5.5 Memorisation check: alter strengths in 50 labels; the output must follow the altered text
@@ -99,7 +99,7 @@ inferred from a source-NDC entry in the XML.
 
 ## Phase 6: Stress and postmortems
 
-- [ ] 6.1 Run 2,000+ documents, including the largest labels available
+- [ ] 6.1 Run 2,000+ documents, including the largest labels available, with a stand-in for the model that returns stored or broken answers
 - [ ] 6.2 Inject rate limits, malformed JSON, timeouts and worker kills
 - [ ] 6.3 Reconcile: accepted + dead-lettered = submitted
 - [ ] 6.4 A postmortem for each distinct failure class that occurs, with before and after scores
@@ -109,7 +109,7 @@ inferred from a source-NDC entry in the XML.
 ## Phase 7: Final push
 
 - [ ] 7.1 Add the "Using a paid API key" note, below, to each place listed, with measured numbers in place of estimates
-- [ ] 7.2 README shows the final results, limits and how to reproduce them
+- [ ] 7.2 README shows the final results, the main [limitations](LIMITATIONS.md) beside them, and how to reproduce them
 - [ ] 7.3 Check the full git history for keys and `.env` files, then push
 
 **Exit:** a new reader can run the project for free, and knows exactly what a key would add.
@@ -158,8 +158,8 @@ Acer Aspire 16 with **16 GB memory and no NVIDIA card** (assumed, not confirmed)
   8 to 14 billion with little else open. Model choice is made in 3.2, after checking what is current and its licence.
 - Reading a 16,000-token label on built-in graphics is likely to take minutes. **Time 3 dev labels before planning any bulk run.**
 - A label plus prompt and output needs a context window of about 32,000 tokens or more, and that also uses memory. Chunking (3.3) will probably be needed.
-- If the measured time makes 500 labels impractical, score a random subset fixed in advance, and widen the claim to match:
-  no silent errors in 100 accepted labels supports only "under about 4%", so the 1% gate cannot pass.
+- Measured: about 7 minutes per label, or 60 hours for 500. The benchmark therefore uses 150 labels fixed in advance, and the 1% gate
+  cannot pass. See [LIMITATIONS](LIMITATIONS.md).
 
 For reference, the paid route was estimated at $1.70 (Haiku 5.5) and $67 (Opus 5.6) for 500 labels.
 

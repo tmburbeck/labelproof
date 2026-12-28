@@ -118,8 +118,8 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-5.1 | Score the small-model run; check 10 "errors" by hand | 500 accounted for; error labels right | ⬜ |
-| QA-5.2 | Compare the two runs' configurations | Only model and effort differ | ⬜ |
+| QA-5.1 | Recompute the 150 chosen labels from the rule in LIMITATIONS; score the run; check 10 "errors" by hand | Same 150; all accounted for; error labels right | ⬜ |
+| QA-5.2 | Compare the two runs' configurations | Only model and effort differ; scores compared on the same 50 labels | ⬜ |
 | QA-5.3 | Recalculate the matrix from `model_calls`; check recorded spend | Figures match; spend is $0 | ⬜ |
 | QA-5.4 | Pull request whose stored outputs come from a weakened prompt | CI fails, naming the field that dropped | ⬜ |
 | QA-5.5 | 50 labels with altered strengths | Every answer follows the altered text or is blocked | ⬜ |
@@ -128,7 +128,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-6.1 | 2,000+ documents | Finishes within budget | ⬜ |
+| QA-6.1 | 2,000+ documents, stand-in model | Finishes; the report says no real model was used | ⬜ |
 | QA-6.2 | Inject 5% each of 429, 500, broken JSON and truncation; kill a worker | Each reaches its expected reason | ⬜ |
 | QA-6.3 | `SELECT * FROM pipeline.run_reconciliation` | `total = accepted + dead_letter`, `in_flight = 0` | ⬜ |
 | QA-6.4 | Check each postmortem | Links to a run id; cause reproduced by a test; before and after on the same documents | ⬜ |

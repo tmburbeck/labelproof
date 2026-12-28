@@ -31,6 +31,7 @@ uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run oracle=data/
 | [QA](docs/QA.md) | The test for each plan item, with recorded results |
 | [RUN-LOCAL](docs/RUN-LOCAL.md) | How to run it on your own computer for free |
 | [BUGLOG](docs/BUGLOG.md) | Each bug found and its fix |
+| [LIMITATIONS](docs/LIMITATIONS.md) | What the results can and cannot support |
 | [FUTURE-RESEARCH](docs/FUTURE-RESEARCH.md) | Untested ideas for better quality, with free and paid kept apart |
 
 For research and engineering demonstration. Not for clinical use.

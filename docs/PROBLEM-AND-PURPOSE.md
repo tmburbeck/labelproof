@@ -68,7 +68,7 @@ rules and tests. This project does not show that it works on them.
 - **It does not judge whether a label is correct,** only whether the extracted data matches it.
 - **It does not catch everything.** The largest known gap is a real quote attached to the wrong fact, for example a true strength given to the
   wrong product. Missing items are only partly detected. Known gaps are listed in the [bug log](BUGLOG.md#open) and scheduled in the
-  [plan](PLAN.md).
+  [plan](PLAN.md). [LIMITATIONS](LIMITATIONS.md) says what the results can and cannot support.
 
 ## Read next
 

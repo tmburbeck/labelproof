@@ -148,7 +148,9 @@ The key also covers only coded fields: free-text doses have no official answer, 
 **Trade-off.** Proving a small rate takes many documents. Even with zero errors, 500 accepted documents support only "below 0.76%". It can also be
 gamed by accepting almost nothing, which is why the accept rate has its own gate.
 
-**Revisit when** never as a principle; the 1% limit itself should be reviewed after the dev run.
+The benchmark is a 150-label sample, so it [cannot pass the 1% gate](../LIMITATIONS.md) even with no errors. The gate stays at 1% and the failure is published.
+
+**Revisit when** never as a principle.
 
 ## 12. Free models: two local ones, with a small Claude sample
 

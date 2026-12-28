@@ -28,7 +28,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.2.0"
+RULESET_VERSION = "1.3.0"
 
 
 class Severity(StrEnum):
@@ -224,10 +224,12 @@ def uncovered(text: str, spans: list[tuple[int, int]]) -> int:
 
 
 def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
-           chunk_spans: list[tuple[int, int]] | None = None, drawn_boxes: list[str] | None = None) -> Report:
+           chunk_spans: list[tuple[int, int]] | None = None, drawn_boxes: list[str] | None = None,
+           conflicts: list[str] | None = None) -> Report:
     """Check an extraction. Never raises on bad model output: every failure becomes a finding.
 
     drawn_boxes holds the text of boxes found as lines on the page (boxes.py), which the text itself does not show.
+    conflicts names the fields on which the parts of a split label disagreed (chunker.merge).
     """
     c = _Checker(source_text)
 
@@ -235,6 +237,8 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
         c.add("ENV-01", "$", f"model stopped with {stop_reason!r}; the output is not complete")
     if chunk_spans is not None and (n := uncovered(source_text, chunk_spans)):
         c.add("ENV-03", "$", f"{n} source characters were never sent to the model")
+    for name in conflicts or []:
+        c.add("ENV-04", name, "parts of the label gave different answers")
     try:
         x = Extraction.model_validate(json.loads(raw) if isinstance(raw, str) else raw)
     except (json.JSONDecodeError, ValidationError, RecursionError) as e:

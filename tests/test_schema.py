@@ -1,51 +1,19 @@
 """Runs db/schema.sql on a throwaway PostgreSQL cluster. Skipped when the server is not installed."""
 
-import os
-import shutil
-import subprocess
-import tempfile
-from pathlib import Path
-
+import psycopg
 import pytest
-
-psycopg = pytest.importorskip("psycopg")
-SCHEMA = Path(__file__).parent.parent / "db/schema.sql"
-BINS = sorted(Path("/usr/lib/postgresql").glob("*/bin"), key=lambda p: int(p.parent.name)) if Path("/usr/lib/postgresql").exists() else []
-BIN = BINS[-1] if BINS else (Path(p).parent if (p := shutil.which("initdb")) else None)
-pytestmark = pytest.mark.skipif(BIN is None, reason="PostgreSQL server binaries not found")
-
-
-@pytest.fixture(scope="module")
-def server():
-    d = Path(tempfile.mkdtemp(prefix="lp-pg-"))
-    user = {}
-    if os.geteuid() == 0:  # PostgreSQL refuses to run as root
-        shutil.chown(d, "postgres")
-        user = {"user": "postgres", "group": "postgres", "extra_groups": []}
-
-    def run(*a):
-        subprocess.run([str(x) for x in a], check=True, cwd=d, stdout=subprocess.DEVNULL, **user)
-
-    run(BIN / "initdb", "-D", d / "data", "-U", "admin", "-A", "trust")
-    run(BIN / "pg_ctl", "-D", d / "data", "-w", "-l", d / "log", "-o", f"-c listen_addresses='' -k {d}", "start")
-    yield d
-    run(BIN / "pg_ctl", "-D", d / "data", "-m", "immediate", "stop")
-    shutil.rmtree(d)
+from conftest import new_database
 
 
 @pytest.fixture
-def db(server, request):
-    name = f"t{abs(hash(request.node.name))}"
-    with psycopg.connect(host=str(server), user="admin", dbname="postgres", autocommit=True) as c:
-        c.execute(f"CREATE DATABASE {name}")
+def db(server):
+    dsn = new_database(server)
 
     def connect():
         # A regression that blocks on a lock should fail quickly, not hang the suite.
-        return psycopg.connect(host=str(server), user="admin", dbname=name, autocommit=True,
-                               options="-c lock_timeout=2s")
+        return psycopg.connect(dsn, autocommit=True, options="-c lock_timeout=2s")
 
     with connect() as c:
-        c.execute(SCHEMA.read_text())
         c.execute("""INSERT INTO pipeline.runs (name, model, effort, prompt_sha256, schema_sha256, ruleset_version,
                      parser, parser_version, git_commit, max_attempts, budget_usd)
                      VALUES ('r', 'm', 'low', 'x', 'x', '1', 'p', '1', 'abc', 2, 10)""")
@@ -58,7 +26,7 @@ def db(server, request):
 
 
 def claim(c, worker="w1", n=1, lease="5 minutes"):
-    return c.execute("SELECT id, attempt FROM pipeline.claim_jobs(%s, %s, %s::interval)", (worker, n, lease)).fetchall()
+    return c.execute("SELECT id, attempt FROM pipeline.claim_jobs(1, %s, %s, %s::interval)", (worker, n, lease)).fetchall()
 
 
 def extract(c, job, attempt, verdict="accepted", severity=None):

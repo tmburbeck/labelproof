@@ -99,9 +99,13 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 20 | The fix for 19 compared reused `lxml` object ids, so it worked only by luck | Benchmark | Its own regression test |
 | 21 | Prose tables passed the "mostly numeric" filter because sentences contained digits | Benchmark | Checking truth against PDFs |
 | 22 | A missing Python package was recorded as a parser failure, scoring that parser zero | Benchmark | Smoke test |
+| 23 | Boxed warnings that exist only as drawn lines went unnoticed: 23 of 144 boxed test labels | Escape | Phase 1 checks |
+| 24 | `pdftotext` put spaces inside words and numbers on 85 of 550 PDFs, all made 2016 to 2021 | Both | Phase 1 checks |
 
 **19, 20.** Test: `test_latex_source_is_not_visible_text`. **21.** A numeric cell is now at most 40 characters. Test:
-`test_prose_with_digits_is_not_a_numeric_table`. **22.** Import errors now stop the run. All four were fixed before any parser was scored on the final table set.
+`test_prose_with_digits_is_not_a_numeric_table`. **22.** Import errors now stop the run. Bugs 19 to 22 were fixed before any parser was scored on the final table set.
+**23.** Fix: `boxes.py` finds the bars, and COV-01 blocks if no boxed warning was extracted. Now 143 of 144 are found, with no false hit on 356 others. Test: `tests/test_boxes.py`.
+**24.** Fix: the source text now comes from `pdfplumber` (ADR-001).
 
 ## Open
 
@@ -109,7 +113,4 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 |---|---|---|
 | Correctly quoted wrong fact passes every rule | Escape | 4.1, 4.4 |
 | Omitted product passes | Escape | 4.2 |
-| Boxed warning with nothing in the text marking it: 23 of 144 boxed test labels | Escape | Phase 2 |
 | Contraindications heading not found: 14 of 473 test labels | Escape | Phase 2 |
-| 85 of 550 PDFs, all made 2016 to 2021, have stray spaces inside words and numbers under `pdftotext`: `10 0 0 mg` for 1000 mg. In the 7 dev cases no dose or strength in the kept text was split. `pdfplumber` read one such table correctly | Both | 2.2 |
-| A perfect answer built from the text still omits something on 6 of 46 accepted dev labels, against a 2% gate. Four are boxed warnings that exist only as lines drawn on the page, one has no contraindications heading, one words the route differently | Benchmark and escape | Detect drawn boxes, Phase 2 |

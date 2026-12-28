@@ -3,12 +3,8 @@ name = "labelproof"
 version = "0.1.0"
 description = "Drug-label extraction with deterministic verification"
 requires-python = ">=3.12"
-dependencies = ["lxml>=5", "psycopg[binary]>=3.2", "pydantic>=2.9", "pypdfium2>=5"]
+dependencies = ["lxml>=5", "pdfplumber==0.11.11", "psycopg[binary]>=3.2", "pydantic>=2.9", "pypdfium2>=5"]
 
-[project.optional-dependencies]
-parsers = [
-    "pdfplumber==0.11.11",
-]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]

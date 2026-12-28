@@ -58,13 +58,13 @@ inferred from a source-NDC entry in the XML.
 
 ## Phase 2: Parsing, and ADR-001
 
-- [ ] 2.1 Table set: 100 tables from two-column PubMed Central PDFs, with truth from the paired XML
-- [ ] 2.2 Adapters: `pdftotext`, `pdfplumber`, Docling, Marker, with versions pinned and licences checked. Include the 85 labels with damaged spacing (bug log, open issues)
-- [ ] 2.3 Score structure: cell F1, header association, row integrity
-- [ ] 2.4 Score consequence: same prompt and model, only the parser changes, compare extraction F1
-- [ ] 2.5 Write ADR-001 with the measured results and the choice
+- [x] 2.1 Table set: 100 tables from two-column PubMed Central PDFs, with truth from the paired XML
+- [x] 2.2 Adapters: `pdftotext`, `pdfplumber`, Docling, Marker, with versions pinned and licences checked. Include the 85 labels with damaged spacing (bug log, open issues)
+- [x] 2.3 Score structure: cell F1, header association, row integrity
+- [ ] 2.4 Score consequence: same prompt and model, only the parser changes, compare extraction F1. **Needs the model client, so it runs after 3.2**
+- [x] 2.5 Write ADR-001 with the measured results and the choice
 
-**Exit:** ADR-001 quotes numbers from a stored run, including seconds per page.
+**Exit:** ADR-001 quotes numbers from a stored run, including seconds per page. **Met 2026-12-28**, apart from 2.4.
 
 ## Phase 3: Extraction
 
@@ -82,7 +82,7 @@ inferred from a source-NDC entry in the XML.
 
 - [ ] 4.1 Cross-section agreement: strengths in Dosage Forms must match How Supplied
 - [ ] 4.2 Product completeness: every NDC in How Supplied belongs to an extracted product
-- [ ] 4.3 Table row count: rows extracted equals rows parsed
+- [ ] 4.3 Tables: rows extracted equals rows parsed, and each number agrees with its row label and column header
 - [ ] 4.4 Weekly review of a random sample of *accepted* records
 
 **Exit:** the two known-escape faults have a measured catch rate above zero, with no new false alarms on dev.

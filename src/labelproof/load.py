@@ -14,6 +14,12 @@ from pathlib import Path
 import psycopg
 
 
+def _parser(source: str) -> tuple[str, str]:
+    """'pdfplumber 0.11.11' as name and version."""
+    name, _, version = source.partition(" ")
+    return name, version or "unknown"
+
+
 def load(conn: psycopg.Connection, cases: Path, split: str) -> int:
     added = 0
     with conn.transaction(), cases.open() as f:
@@ -30,8 +36,8 @@ def load(conn: psycopg.Connection, cases: Path, split: str) -> int:
                     raise ValueError(f"{c['doc_id']} version {c['version']} is already loaded with different content")
                 continue
             conn.execute("INSERT INTO pipeline.document_texts (document_id, parser, parser_version, content, drawn_boxes) "
-                         "VALUES (%s, %s, '1', %s, %s)",
-                         (row[0], c["text_source"], c["text"], c.get("drawn_boxes") or []))
+                         "VALUES (%s, %s, %s, %s, %s)",
+                         (row[0], *_parser(c["text_source"]), c["text"], c.get("drawn_boxes") or []))
             conn.execute("INSERT INTO evals.answer_keys (document_id, split, stratum, gold, xml_sha256) VALUES (%s, %s, %s, %s, %s)",
                          (row[0], split, c["stratum"], json.dumps(c["gold"]), c["xml_sha256"]))
             added += 1

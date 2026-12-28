@@ -10,6 +10,7 @@ import json
 import subprocess
 import time
 from dataclasses import dataclass
+from http.client import HTTPException
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -95,6 +96,7 @@ class Worker:
         if changed := [k for k, v in now.items() if was.get(k) != v]:
             raise RunMismatch(f"{', '.join(changed)} changed since this run started. Start a new run instead.")
         spend_guard(run["budget_usd"])
+        self.down = False
         self.parser, self.budget = (run["parser"], run["parser_version"]), run["budget_usd"]
 
     def work(self, *, max_jobs: int | None = None, poll_s: float = 5, on_done=lambda *a: None) -> int:
@@ -123,6 +125,8 @@ class Worker:
                 state, why = "lost", "the lease expired and another worker has the job"
             done += 1
             on_done(job[1], state, why, time.monotonic() - start)
+            if self.down:
+                raise RunStopped("the model server stopped answering. Start it again, then run the same command to continue.")
         return done
 
     def handle(self, job: int, document: int, attempt: int) -> tuple[str, str]:
@@ -130,8 +134,10 @@ class Worker:
             return self._extract(job, document, attempt)
         except CallFailed as e:
             # A schema failure is worth one retry. A guardrail failure is never retried: see SYSTEM.md section 6.
-            if e.reason == "schema_invalid":
+            if e.once or e.reason == "schema_invalid":
                 e.retryable = e.retryable and attempt == 1
+            # A dead server is not the label's fault. Without this, it would use up every label's attempts within seconds.
+            self.down = e.reason == "api_error" and not getattr(self.client, "alive", lambda: True)()
             return self._fail(job, attempt, e), str(e)
 
     def _extract(self, job: int, document: int, attempt: int) -> tuple[str, str]:
@@ -169,7 +175,7 @@ class Worker:
             spans = chunker.split(text, fits)
         except chunker.TooLarge as e:
             raise CallFailed("input_too_large", str(e), False) from e
-        except (OSError, ValueError, KeyError) as e:  # the token counter is a server call
+        except (OSError, ValueError, KeyError, HTTPException) as e:  # the token counter is a server call
             raise CallFailed("api_error", f"counting tokens: {type(e).__name__}: {e}", True) from e
         with self.conn.transaction():
             for n, (a, b) in enumerate(spans):

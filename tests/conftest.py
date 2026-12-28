@@ -141,6 +141,10 @@ class Stub:
         self.url = f"http://127.0.0.1:{self.http.server_port}"
         threading.Thread(target=self.http.serve_forever, args=(0.02,), daemon=True).start()
 
+    def stop(self):
+        self.http.shutdown()
+        self.http.server_close()
+
     def respond(self, user):
         match self.mode:
             case "429" | "500" | "400":
@@ -160,4 +164,4 @@ class Stub:
 def stub():
     s = Stub()
     yield s
-    s.http.shutdown()
+    s.stop()

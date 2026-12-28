@@ -6,6 +6,7 @@ ClaudeCLI    `claude -p` on the owner's subscription. Uses plan limits, so ask b
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import subprocess
@@ -45,6 +46,7 @@ class CallFailed(Exception):
     message: str
     retryable: bool
     reply: Reply = field(default_factory=lambda: Reply(model="unknown"))
+    once: bool = False  # worth one retry, not the run's full number of attempts
 
     def __str__(self) -> str:
         return f"{self.reason}: {self.message}"
@@ -70,11 +72,19 @@ class LlamaServer:
         self.context = int(props["default_generation_settings"]["n_ctx"])
         self.model = props.get("model_alias") or os.path.basename(props["model_path"])
 
-    def _request(self, path: str, body: dict | None = None) -> dict:
+    def _request(self, path: str, body: dict | None = None, timeout: float | None = None) -> dict:
         data = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(self.url + path, data, {"Content-Type": "application/json"})
-        with self._open(req, timeout=self.timeout) as r:
+        with self._open(req, timeout=timeout or self.timeout) as r:
             return json.loads(r.read())
+
+    def alive(self) -> bool:
+        """llama.cpp answers this even while it is busy with a label."""
+        try:
+            self._request("/health", timeout=30)
+        except (OSError, ValueError, http.client.HTTPException):
+            return False
+        return True
 
     @staticmethod
     def _messages(system: str, user: str) -> list[dict]:
@@ -114,7 +124,9 @@ class LlamaServer:
             if e.code == 429:
                 raise CallFailed("rate_limited", detail[:300], True, reply) from e
             raise CallFailed("api_error", f"HTTP {e.code}: {detail[:300]}", e.code >= 500 or e.code == 408, reply) from e
-        except (OSError, ValueError, KeyError, IndexError, TypeError) as e:  # connection, timeout, malformed response
+        except TimeoutError as e:  # the same label would most likely be as slow again
+            raise CallFailed("api_error", f"no answer in {self.timeout:g} s", True, reply, once=True) from e
+        except (OSError, ValueError, KeyError, IndexError, TypeError, http.client.HTTPException) as e:  # connection, malformed response
             raise CallFailed("api_error", f"{type(e).__name__}: {e}", True, reply) from e
         finally:
             reply.latency_ms = int((time.monotonic() - start) * 1000)

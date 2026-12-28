@@ -77,7 +77,7 @@ def test_a_blocked_record_is_dead_lettered_once_with_its_findings(pipe):
 
 @pytest.mark.parametrize(("mode", "answer", "reason", "calls"), [
     ("429", GOOD, "rate_limited", 3), ("500", GOOD, "api_error", 3), ("broken_http", GOOD, "api_error", 3),
-    ("timeout", GOOD, "api_error", 3), ("400", GOOD, "api_error", 1), ("context", GOOD, "input_too_large", 1),
+    ("timeout", GOOD, "api_error", 2), ("400", GOOD, "api_error", 1), ("context", GOOD, "input_too_large", 1),
     ("length", GOOD, "output_truncated", 1), ("ok", '{"labeler": nul', "schema_invalid", 2),
     ("ok", {"labeler": None}, "schema_invalid", 2),
     ("ok", {**GOOD, "boxed_warning": {"quote": "a\0b"}}, "schema_invalid", 2)])
@@ -206,6 +206,17 @@ def test_a_run_that_mostly_fails_stops_itself(pipe, monkeypatch):
     with pytest.raises(RunStopped):
         pipe.worker(pipe.start()).work()
     assert pipe.one("SELECT dead_letter, in_flight FROM pipeline.run_reconciliation") == (4, 6)
+
+
+def test_a_dead_model_server_stops_the_run_and_costs_one_attempt(pipe):
+    pipe.docs(5)
+    w = pipe.worker(pipe.start())
+    w.work(max_jobs=2)
+    pipe.stub.stop()
+    with pytest.raises(RunStopped, match="stopped answering"):
+        w.work()
+    assert pipe.one("SELECT accepted, dead_letter, in_flight FROM pipeline.run_reconciliation") == (2, 0, 3)
+    assert pipe.one("SELECT sum(attempt) FROM pipeline.jobs")[0] == 3  # two finished, one interrupted, two untouched
 
 
 @pytest.fixture

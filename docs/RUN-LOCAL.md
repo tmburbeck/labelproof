@@ -29,8 +29,11 @@ uv run python -m labelproof.load --dsn $env:LABELPROOF_DSN --split dev --cases d
 Start the model in one window and leave it open. The first start downloads 2.5 GB.
 
 ```powershell
-llama-server -hf Qwen/Qwen3-4B-GGUF:Q4_K_M -c 32768 -np 1 --reasoning off
+llama-server -hf Qwen/Qwen3-4B-GGUF:Q4_K_M -c 32768 -np 1 --reasoning off --cache-ram 0
 ```
+
+**Keep `--cache-ram 0`.** Without it, llama.cpp saves up to 8 GB of old prompts on top of the model, which is too much for a 16 GB computer: in
+testing it reached 13.9 GB and was shut down by the system. If the server does stop, the run stops too. Start both again to continue.
 
 In a second window, set `LABELPROOF_DSN` again, then:
 

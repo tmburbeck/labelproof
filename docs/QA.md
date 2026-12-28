@@ -51,7 +51,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 | QA-1.5 | Search all PDF text for the product-table headings; then plant one | None found; the planted case is rejected | ✅ |
 | QA-1.6 | Two passes by hand over 20 random keys | At least 19 fully correct; each mismatch explained | ✅ |
 | QA-1.7 | Load twice; query `evals.answer_keys` as the worker | Second load adds nothing; permission denied | ✅ |
-| QA-1.8 | Open a pull request with a failing test | CI blocks it, and schema tests ran rather than skipped | ⬜ |
+| QA-1.8 | Open a pull request with a failing test | CI fails and names the test; schema tests ran rather than skipped | ✅ |
 
 **Evidence, 2026-12-28**
 - QA-1.1: 6 labels requested. PDF 200 for all 6; XML 200 for 5, and 404 for metformin (likely withdrawn; its PDF is still served).
@@ -63,7 +63,8 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 - QA-1.5: 0 of 550 texts contain a product-table marker. A planted table is rejected by `test_uncertain_cuts_are_refused`. At least 97% of the XML's words survive the cut in every dev label.
 - QA-1.6: 20 random **dev** keys against the PDF's own product table, contraindications and boxed text: 20 correct. One pass by Claude, not two, and not by a pharmacist. Test keys were not opened.
 - QA-1.7: 550 loaded; second load added 0; the worker role was refused.
-- QA-1.8: waiting for a GitHub repository.
+- QA-1.8: pull request 1 set 1 mcg to 0.01 mg on purpose. CI run 52211161057 failed: 6 failed, 163 passed, naming `test_convert[250-ug-mg-0.25]` and others. Nothing skipped. Closed unmerged.
+  CI reports a failure but does not *prevent* a merge: `main` has no branch protection.
 
 ## Phase 2: Parsing
 

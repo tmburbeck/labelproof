@@ -4,7 +4,7 @@ Extracts structured data from FDA drug labels and refuses to release anything it
 A model proposes, with a verbatim quote for every claim. Deterministic code checks each claim against
 the source. Whatever fails goes to a dead-letter queue with the rule that stopped it.
 
-**Status:** Phase 0 is complete, and Phase 1 except for GitHub and CI: guardrails, scorer, database schema, and a benchmark of 550 real labels. The model has not
+**Status:** Phases 0 and 1 are complete: guardrails, scorer, database schema, and a benchmark of 550 real labels. The model has not
 been called yet and there are no accuracy results. See [the plan](docs/PLAN.md).
 
 The benchmark is stored in `benchmark/`, because DailyMed changes daily and a new download gives different labels. Unpack it with

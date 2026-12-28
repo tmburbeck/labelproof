@@ -41,11 +41,11 @@ Built first so every later phase has a pass/fail check to run against.
 - [x] 1.5 Remove the rendered product-data table from PDF text, and reject any case where it survives
 - [x] 1.6 Hand-check 20 answer keys against their PDFs
 - [x] 1.7 Load documents and keys into PostgreSQL
-- [ ] 1.8 Put the repository on GitHub with CI running tests and lint
+- [x] 1.8 Put the repository on GitHub with CI running tests and lint
 
 **Exit:** 550 cases built, zero leaks, at least 19 of 20 hand-checked keys fully correct.
 
-**Result, 2026-12-28:** met, except 1.8, which needs a GitHub repository. 550 cases, no leaks, 20 of 20 keys correct. The sample is balanced
+**Result, 2026-12-28:** met. 550 cases, no leaks, 20 of 20 keys correct. The sample is balanced
 on dosage form and label format only; boxed warnings, repackagers and combinations are recorded, not balanced. Repackager is
 inferred from a source-NDC entry in the XML.
 

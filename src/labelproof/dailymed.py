@@ -19,11 +19,15 @@ import time
 import urllib.error
 import urllib.request
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import partial
+from importlib.metadata import version
 from pathlib import Path
 
+import pdfplumber
 from lxml import etree
 
+from .boxes import drawn_boxes
 from .spl import LEAK_MARKERS, NS, answer_key, parse
 
 BASE = "https://dailymed.nlm.nih.gov/dailymed"
@@ -277,23 +281,30 @@ def sample(work: Path, manifests: Path) -> None:
 
 # Build ------------------------------------------------------------------------------------------
 
+def source_text(path: Path) -> str:
+    """The text that quotes are checked against. See ADR-001 for why this is pdfplumber and not pdftotext."""
+    with pdfplumber.open(path) as doc:
+        return "\n\f".join(p.extract_text() or "" for p in doc.pages)
+
+
+def _case(work: Path, row: dict) -> str:
+    xml, pdf = work / "xml" / f"{row['doc_id']}.xml", work / "pdf" / f"{row['doc_id']}.pdf"
+    for path, want in ((xml, row["xml_sha256"]), (pdf, row["pdf_sha256"])):
+        if hashlib.sha256(path.read_bytes()).hexdigest() != want:
+            raise ValueError(f"{path.name} does not match the manifest")
+    return json.dumps({
+        "doc_id": row["doc_id"], "version": row["version"], "stratum": row["stratum"],
+        "source_sha256": row["pdf_sha256"], "xml_sha256": row["xml_sha256"],
+        "gold": answer_key(parse(xml)), "text": remove_product_data(source_text(pdf)),
+        "drawn_boxes": [b["text"] for b in drawn_boxes(pdf)],
+        "text_source": f"pdfplumber {version('pdfplumber')}"}, ensure_ascii=False)
+
+
 def build(work: Path, manifests: Path, out_root: Path) -> None:
     for split in SIZES:
         rows = [json.loads(line) for line in (manifests / f"{split}.jsonl").read_text().splitlines()]
-
-        def one(row: dict) -> str:
-            xml, pdf = work / "xml" / f"{row['doc_id']}.xml", work / "pdf" / f"{row['doc_id']}.pdf"
-            for path, want in ((xml, row["xml_sha256"]), (pdf, row["pdf_sha256"])):
-                if hashlib.sha256(path.read_bytes()).hexdigest() != want:
-                    raise ValueError(f"{path.name} does not match the manifest")
-            return json.dumps({
-                "doc_id": row["doc_id"], "version": row["version"], "stratum": row["stratum"],
-                "source_sha256": row["pdf_sha256"], "xml_sha256": row["xml_sha256"],
-                "gold": answer_key(parse(xml)), "text": remove_product_data(pdf_text(pdf)),
-                "text_source": "pdftotext"}, ensure_ascii=False)
-
-        with ThreadPoolExecutor(4) as pool:
-            lines = list(pool.map(one, rows))
+        with ProcessPoolExecutor() as pool:
+            lines = list(pool.map(partial(_case, work), rows, chunksize=4))
         save(out_root / split / "cases.jsonl" if split == "test" else out_root / "dev" / "pdf-cases.jsonl",
              ("\n".join(lines) + "\n").encode())
         print(f"{split}: {len(lines)} cases")

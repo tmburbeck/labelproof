@@ -34,6 +34,7 @@ CREATE TABLE pipeline.document_texts (
   parser         text NOT NULL,
   parser_version text NOT NULL,
   content        text NOT NULL CHECK (content <> ''),
+  drawn_boxes    text[] NOT NULL DEFAULT '{}',  -- text inside boxes drawn on the page, which content does not show
   created_at     timestamptz NOT NULL DEFAULT now(),
   UNIQUE (document_id, parser, parser_version)
 );

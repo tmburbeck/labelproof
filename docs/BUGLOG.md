@@ -91,13 +91,27 @@ section. Test: `test_coverage_is_measured_inside_the_section`.
 **18.** It crashed on phone numbers shaped like NDCs and when naming blocked PDF cases, and it counted two harmless changes as escapes: 10 → 100 where
 the quote also lists 100, and a "cut" quote that exists elsewhere across a line break. Both looked like rule failures until traced.
 
+## Phase 2, 2026-12-28
+
+| # | Bug | Direction | Found by |
+|---|---|---|---|
+| 19 | Table truth contained hidden LaTeX source that is not on the page | Benchmark | Checking truth against PDFs |
+| 20 | The fix for 19 compared reused `lxml` object ids, so it worked only by luck | Benchmark | Its own regression test |
+| 21 | Prose tables passed the "mostly numeric" filter because sentences contained digits | Benchmark | Checking truth against PDFs |
+| 22 | A missing Python package was recorded as a parser failure, scoring that parser zero | Benchmark | Smoke test |
+| 23 | Boxed warnings that exist only as drawn lines went unnoticed: 23 of 144 boxed test labels | Escape | Phase 1 checks |
+| 24 | `pdftotext` put spaces inside words and numbers on 85 of 550 PDFs, all made 2016 to 2021 | Both | Phase 1 checks |
+
+**19, 20.** Test: `test_latex_source_is_not_visible_text`. **21.** A numeric cell is now at most 40 characters. Test:
+`test_prose_with_digits_is_not_a_numeric_table`. **22.** Import errors now stop the run. Bugs 19 to 22 were fixed before any parser was scored on the final table set.
+**23.** Fix: `boxes.py` finds the bars, and COV-01 blocks if no boxed warning was extracted. Now 143 of 144 are found, with no false hit on 356 others. Test: `tests/test_boxes.py`.
+**24.** Fix: the source text now comes from `pdfplumber` (ADR-001).
+
 ## Open
 
 | Issue | Direction | Plan |
 |---|---|---|
 | Correctly quoted wrong fact passes every rule | Escape | 4.1, 4.4 |
 | Omitted product passes | Escape | 4.2 |
-| Boxed warning with nothing in the text marking it: 23 of 144 boxed test labels | Escape | Phase 2 |
-| Contraindications heading not found: 14 of 473 test labels | Escape | Phase 2 |
-| 85 of 550 PDFs, all made 2016 to 2021, have stray spaces inside words and numbers under `pdftotext`: `10 0 0 mg` for 1000 mg. In the 7 dev cases no dose or strength in the kept text was split. `pdfplumber` read one such table correctly | Both | 2.2 |
-| The stand-in for a perfect answer shows 13% silent omission on dev PDFs, against a 2% gate. Cause not traced: either it cannot quote some boxed warnings and contraindications, or the gate cannot be met on this text | Benchmark | Before 3.1 |
+| Contraindications heading not found: 14 of 473 test labels | Escape | 3.4 |
+| The stand-in for a perfect answer still omits something on 47 of 436 accepted test labels, mostly contraindications, dosage form and strength. The stand-in is a simple text search, so a model may do better, but the 2% gate is unproven | Benchmark | Before 5.1 |

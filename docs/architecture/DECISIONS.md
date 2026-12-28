@@ -133,7 +133,8 @@ already and offer nothing to extract.
 
 **Alternatives.** Labels for everything; hand-annotated data (better, but slow).
 
-**Trade-off.** A parser that wins on journal articles may not win on labels. Step 2.4 checks that by measuring extraction as well as structure.
+**Trade-off.** A parser that wins on journal articles may not win on labels. It did: `pdfplumber` was last on journal
+tables and best on label text, so both are used ([ADR-001](ADR-001-pdf-parsing.md)). Step 2.4 checks the effect on extraction.
 The key also covers only coded fields: free-text doses have no official answer, so they are verified but not scored.
 
 **Revisit when** the parser ranking differs between the two sources.

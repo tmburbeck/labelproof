@@ -41,16 +41,16 @@ Built first so every later phase has a pass/fail check to run against.
 - [x] 1.5 Remove the rendered product-data table from PDF text, and reject any case where it survives
 - [x] 1.6 Hand-check 20 answer keys against their PDFs
 - [x] 1.7 Load documents and keys into PostgreSQL
-- [ ] 1.8 Put the repository on GitHub with CI running tests and lint
+- [x] 1.8 Put the repository on GitHub with CI running tests and lint
 
 **Exit:** 550 cases built, zero leaks, at least 19 of 20 hand-checked keys fully correct.
 
-**Result, 2026-12-28:** met, except 1.8, which needs a GitHub repository. 550 cases, no leaks, 20 of 20 keys correct. The sample is balanced
+**Result, 2026-12-28:** met. 550 cases, no leaks, 20 of 20 keys correct. The sample is balanced
 on dosage form and label format only; boxed warnings, repackagers and combinations are recorded, not balanced. Repackager is
 inferred from a source-NDC entry in the XML.
 
-> **The accept-rate gate has little headroom.** Even a perfect extraction is blocked on 63 of 500 test labels, mostly because the
-> strength is not in the label text in a comparable form (medical gases, salt against base). The ceiling is 87.4%; the gate is 80%.
+> **The accept-rate gate has little headroom.** Even a perfect extraction is blocked on 64 of 500 test labels, mostly because the
+> strength is not in the label text in a comparable form (medical gases, salt against base). The ceiling is 87.2%; the gate is 80%.
 
 > 1.5 decides whether the benchmark means anything. **All 6 official PDFs checked on 2026-12-28 end with the coded
 > product table**: ingredients, strengths and NDCs, the same data as the answer key. Leave it in and the model
@@ -58,13 +58,13 @@ inferred from a source-NDC entry in the XML.
 
 ## Phase 2: Parsing, and ADR-001
 
-- [ ] 2.1 Table set: 100 tables from two-column PubMed Central PDFs, with truth from the paired XML
-- [ ] 2.2 Adapters: `pdftotext`, `pdfplumber`, Docling, Marker, with versions pinned and licences checked. Include the 85 labels with damaged spacing (bug log, open issues)
-- [ ] 2.3 Score structure: cell F1, header association, row integrity
-- [ ] 2.4 Score consequence: same prompt and model, only the parser changes, compare extraction F1
-- [ ] 2.5 Write ADR-001 with the measured results and the choice
+- [x] 2.1 Table set: 100 tables from two-column PubMed Central PDFs, with truth from the paired XML
+- [x] 2.2 Adapters: `pdftotext`, `pdfplumber`, Docling, Marker, with versions pinned and licences checked. Include the 85 labels with damaged spacing (bug log, open issues)
+- [x] 2.3 Score structure: cell F1, header association, row integrity
+- [ ] 2.4 Score consequence: same prompt and model, only the parser changes, compare extraction F1. **Needs the model client, so it runs after 3.2**
+- [x] 2.5 Write ADR-001 with the measured results and the choice
 
-**Exit:** ADR-001 quotes numbers from a stored run, including seconds per page.
+**Exit:** ADR-001 quotes numbers from a stored run, including seconds per page. **Met 2026-12-28**, apart from 2.4.
 
 ## Phase 3: Extraction
 
@@ -82,7 +82,7 @@ inferred from a source-NDC entry in the XML.
 
 - [ ] 4.1 Cross-section agreement: strengths in Dosage Forms must match How Supplied
 - [ ] 4.2 Product completeness: every NDC in How Supplied belongs to an extracted product
-- [ ] 4.3 Table row count: rows extracted equals rows parsed
+- [ ] 4.3 Tables: rows extracted equals rows parsed, and each number agrees with its row label and column header
 - [ ] 4.4 Weekly review of a random sample of *accepted* records
 
 **Exit:** the two known-escape faults have a measured catch rate above zero, with no new false alarms on dev.

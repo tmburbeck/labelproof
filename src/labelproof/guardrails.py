@@ -28,7 +28,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.1.0"
+RULESET_VERSION = "1.2.0"
 
 
 class Severity(StrEnum):
@@ -224,8 +224,11 @@ def uncovered(text: str, spans: list[tuple[int, int]]) -> int:
 
 
 def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
-           chunk_spans: list[tuple[int, int]] | None = None) -> Report:
-    """Check an extraction. Never raises on bad model output: every failure becomes a finding."""
+           chunk_spans: list[tuple[int, int]] | None = None, drawn_boxes: list[str] | None = None) -> Report:
+    """Check an extraction. Never raises on bad model output: every failure becomes a finding.
+
+    drawn_boxes holds the text of boxes found as lines on the page (boxes.py), which the text itself does not show.
+    """
     c = _Checker(source_text)
 
     if stop_reason != "end_turn":
@@ -286,6 +289,8 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
         c.quote("boxed_warning", x.boxed_warning.quote)
     elif _BOXED.search(source_text):
         c.add("COV-01", "boxed_warning", "source refers to a boxed warning but none was extracted")
+    elif drawn_boxes:
+        c.add("COV-01", "boxed_warning", f"the page has a drawn warning box but none was extracted: {drawn_boxes[0][:80]!r}")
 
     found = [q.quote for i, q in enumerate(x.contraindications) if c.quote(f"contraindications[{i}]", q.quote)]
     c.contraindication_coverage(found)

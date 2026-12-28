@@ -133,3 +133,10 @@ def test_coverage_is_measured_inside_the_section(good, text):
     # The same sentences appear first in Highlights.
     summary = "Ventricular fibrillation.\nKnown hypersensitivity to digoxin or other forms of digitalis.\n"
     assert not rules(good, summary + text)
+
+
+def test_drawn_box_must_be_reported(good, text):
+    good["boxed_warning"] = None
+    plain = text.replace("WARNING: RISK OF TOXICITY", "Risk of toxicity").replace("complete boxed warning", "details")
+    assert "COV-01" not in rules(good, plain)
+    assert "COV-01" in rules(good, plain, drawn_boxes=["Risk of toxicity"])

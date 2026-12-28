@@ -20,6 +20,7 @@ from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
 
+from labelproof.citations import Source
 from labelproof.guardrails import _BOXED, Verdict, contraindications_span, verify
 from labelproof.ndc import NDC_RE, product_ndc
 from labelproof.units import Quantity, equivalent, find_quantities, lookup, same_quantity
@@ -64,11 +65,18 @@ def oracle(case: dict) -> dict:
     # Several ingredients at one strength each are a combination product; keep one product per item
     # otherwise. The scorer compares sets, so the grouping does not affect results.
     span = contraindications_span(text)
-    boxed = _BOXED.search(text) if gold["boxed_warning"] else None
+    boxed = None
+    if gold["boxed_warning"]:
+        if m := _BOXED.search(text):
+            boxed = m.group(0).strip()
+        else:  # quote the first words of the drawn box, wherever the text has them
+            src = Source(text)
+            boxed = next((text[m.start:m.end] for b in case.get("drawn_boxes") or [] for n in (6, 3)
+                          if (m := src.find(" ".join(b.split()[:n]))) and m.clean), None)
     head = re.escape(" ".join((gold["labeler"] or "").split()[:2]))
     return {
         "labeler": cite(head) if head else None, "products": products,
-        "boxed_warning": {"quote": boxed.group(0).strip()} if boxed else None,
+        "boxed_warning": {"quote": boxed} if boxed else None,
         "contraindications": [{"quote": ln} for ln in text[span[0]:span[1]].splitlines()
                               if re.search(r"\w", ln)] if span else [],
         "doses": []}
@@ -227,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
             ensure_ascii=False) + "\n" for c, o in zip(cases, oracles)))
 
     bad = False
-    clean = [(c, verify(o, c["text"])) for c, o in zip(cases, oracles)]
+    clean = [(c, verify(o, c["text"], drawn_boxes=c.get("drawn_boxes"))) for c, o in zip(cases, oracles)]
     alarms = [(c, r) for c, r in clean if r.verdict is Verdict.DEAD_LETTER]
     print(f"clean oracle: {len(cases) - len(alarms)}/{len(cases)} accepted")
     for c, r in alarms:
@@ -244,7 +252,8 @@ def main(argv: list[str] | None = None) -> int:
             if x is None:
                 continue
             applied += 1
-            r = verify(x, c["text"], stop_reason="max_tokens" if fault is output_truncated else "end_turn")
+            r = verify(x, c["text"], stop_reason="max_tokens" if fault is output_truncated else "end_turn",
+                       drawn_boxes=c.get("drawn_boxes"))
             if r.verdict is Verdict.DEAD_LETTER:
                 caught += 1
                 for rule in {f.rule for f in r.blocks()}:

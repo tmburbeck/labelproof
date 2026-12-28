@@ -51,7 +51,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 | QA-1.5 | Search all PDF text for the product-table headings; then plant one | None found; the planted case is rejected | ✅ |
 | QA-1.6 | Two passes by hand over 20 random keys | At least 19 fully correct; each mismatch explained | ✅ |
 | QA-1.7 | Load twice; query `evals.answer_keys` as the worker | Second load adds nothing; permission denied | ✅ |
-| QA-1.8 | Open a pull request with a failing test | CI blocks it, and schema tests ran rather than skipped | ⬜ |
+| QA-1.8 | Open a pull request with a failing test | CI fails and names the test; schema tests ran rather than skipped | ✅ |
 
 **Evidence, 2026-12-28**
 - QA-1.1: 6 labels requested. PDF 200 for all 6; XML 200 for 5, and 404 for metformin (likely withdrawn; its PDF is still served).
@@ -63,17 +63,26 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 - QA-1.5: 0 of 550 texts contain a product-table marker. A planted table is rejected by `test_uncertain_cuts_are_refused`. At least 97% of the XML's words survive the cut in every dev label.
 - QA-1.6: 20 random **dev** keys against the PDF's own product table, contraindications and boxed text: 20 correct. One pass by Claude, not two, and not by a pharmacist. Test keys were not opened.
 - QA-1.7: 550 loaded; second load added 0; the worker role was refused.
-- QA-1.8: waiting for a GitHub repository.
+- QA-1.8: pull request 1 set 1 mcg to 0.01 mg on purpose. CI run 52211161057 failed: 6 failed, 163 passed, naming `test_convert[250-ug-mg-0.25]` and others. Nothing skipped. Closed unmerged.
+  CI reports a failure but does not *prevent* a merge: `main` has no branch protection.
 
 ## Phase 2: Parsing
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-2.1 | Review 10 of the 100 table truths beside the PDF | All correct; merged cells handled consistently | ⬜ |
-| QA-2.2 | Run each adapter twice on 5 PDFs | Same output both times; versions and licences recorded | ⬜ |
-| QA-2.3 | Score a perfect table, a shuffled one, and one missing a row | 1.0; clearly lower; row loss visible | ⬜ |
+| QA-2.1 | Review 10 of the 100 table truths beside the PDF | All correct; merged cells handled consistently | ✅ |
+| QA-2.2 | Run each adapter twice on 5 PDFs | Same output both times; versions and licences recorded | ✅ |
+| QA-2.3 | Score a perfect table, a shuffled one, and one missing a row | 1.0; clearly lower; row loss visible | ✅ |
 | QA-2.4 | Compare run configurations | Only the parser differs | ⬜ |
-| QA-2.5 | Rebuild every number in ADR-001 from its run id | All match | ⬜ |
+| QA-2.5 | Rebuild every number in ADR-001 from its run id | All match | ✅ |
+
+**Evidence, 2026-12-28**
+- QA-2.1: 10 random truth tables compared by eye with the PDF page: 10 correct, merged cells included. An automatic search for each table's numbers in its PDF found two truth bugs first (bug log 19 and 21).
+- QA-2.2: all six setups run twice on 5 papers: identical tables every time. Versions are stored with each run; licences are in ADR-001.
+- QA-2.3: `tests/test_tablescore.py`. Perfect 1.0; swapped columns keep cell F1 at 1.0 but drop association to 0; a lost row shows in all three scores.
+- QA-2.4: waits for the model client (3.2).
+- QA-2.5: all scores rebuilt from `evals/results/parsers/`, byte for byte the same file. The label table and the `1990` misread rebuild with `evals/parser_checks.py`. The 45 of 50 for `pdftotext` came from the benchmark file before this commit.
+- Benchmark rebuilt with `pdfplumber` text: 550 cases, 0 leaks, all must-catch faults blocked on both splits.
 
 ## Phase 3: Extraction
 

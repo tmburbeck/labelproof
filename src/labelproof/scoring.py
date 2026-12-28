@@ -194,7 +194,8 @@ def score_document(case: dict, pred: dict | None) -> dict:
         x, report = None, None
         outcome = "no_output"
     else:
-        report = verify(pred.get("extraction"), text, stop_reason=pred.get("stop_reason", "end_turn"))
+        report = verify(pred.get("extraction"), text, stop_reason=pred.get("stop_reason", "end_turn"),
+                        drawn_boxes=case.get("drawn_boxes"))
         outcome = "dead_letter" if report.verdict is Verdict.DEAD_LETTER else "accepted"
         try:
             raw = pred.get("extraction")

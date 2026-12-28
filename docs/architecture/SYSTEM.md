@@ -3,8 +3,8 @@
 How a label becomes a verified record or a dead letter. Reasons are in [DECISIONS.md](DECISIONS.md); rules are in
 [GUARDRAILS-SPEC.md](GUARDRAILS-SPEC.md).
 
-**Status:** the verifier, scorer and database schema exist and are tested. The downloader, PDF parser, model client
-and worker are designed here and built in Phases 1 to 3.
+**Status:** the verifier, scorer and database schema exist and are tested. So do the downloader, the source-text
+parser and the box detector. Docling in the pipeline, the model client and the worker are built in Phase 3.
 
 ## 1. Guarantees
 
@@ -19,7 +19,7 @@ and worker are designed here and built in Phases 1 to 3.
 flowchart LR
   D[DailyMed PDF] --> P[Parse]
   P --> C[Chunk if needed]
-  C --> E[Extract with Claude]
+  C --> E[Extract with the model]
   E --> V{Verify}
   V -->|pass| R[(Released)]
   V -->|block| Q[(Dead-letter queue)]
@@ -34,7 +34,7 @@ flowchart LR
 | Stage | Input → output | Fails to |
 |---|---|---|
 | **Acquire** | Set id → PDF and XML of the same version, SHA-256 | `fetch_failed` |
-| **Parse** | PDF → text with table structure. Product-data table removed | `parse_failed` |
+| **Parse** | PDF → source text (`pdfplumber`), table structure (Docling), drawn warning boxes. Product-data table removed. See [ADR-001](ADR-001-pdf-parsing.md) | `parse_failed` |
 | **Chunk** | Text → character spans. One span unless over the limit | `input_too_large` |
 | **Extract** | Span → JSON matching `models.py` | See section 6 |
 | **Verify** | JSON + full text → findings and verdict | `guardrail_block` |
@@ -121,7 +121,7 @@ erDiagram
 | Table | One row per | Important columns and constraints |
 |---|---|---|
 | `documents` | Label version | Unique `(source, source_id, version)`; `sha256`; `storage_uri`. File bytes live outside the database |
-| `document_texts` | Document × parser version | `content`. Cannot be updated, because quote offsets point into it |
+| `document_texts` | Document × parser version | `content`, `drawn_boxes`. Cannot be updated, because quote offsets point into it |
 | `runs` | Configuration | Model, effort, prompt hash, schema hash, ruleset, parser, git commit, `max_attempts`, `budget_usd` |
 | `jobs` | Run × document | `state`, `attempt`, lease, `available_at`, `batch_id`. Unique `(run_id, document_id)` |
 | `chunks` | Span sent | `start_char`, `end_char`, `ordinal` |

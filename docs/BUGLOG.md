@@ -113,4 +113,5 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 |---|---|---|
 | Correctly quoted wrong fact passes every rule | Escape | 4.1, 4.4 |
 | Omitted product passes | Escape | 4.2 |
-| Contraindications heading not found: 14 of 473 test labels | Escape | Phase 2 |
+| Contraindications heading not found: 14 of 473 test labels | Escape | 3.4 |
+| The stand-in for a perfect answer still omits something on 47 of 436 accepted test labels, mostly contraindications, dosage form and strength. The stand-in is a simple text search, so a model may do better, but the 2% gate is unproven | Benchmark | Before 5.1 |

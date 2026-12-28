@@ -49,8 +49,8 @@ Built first so every later phase has a pass/fail check to run against.
 on dosage form and label format only; boxed warnings, repackagers and combinations are recorded, not balanced. Repackager is
 inferred from a source-NDC entry in the XML.
 
-> **The accept-rate gate has little headroom.** Even a perfect extraction is blocked on 63 of 500 test labels, mostly because the
-> strength is not in the label text in a comparable form (medical gases, salt against base). The ceiling is 87.4%; the gate is 80%.
+> **The accept-rate gate has little headroom.** Even a perfect extraction is blocked on 64 of 500 test labels, mostly because the
+> strength is not in the label text in a comparable form (medical gases, salt against base). The ceiling is 87.2%; the gate is 80%.
 
 > 1.5 decides whether the benchmark means anything. **All 6 official PDFs checked on 2026-12-28 end with the coded
 > product table**: ingredients, strengths and NDCs, the same data as the answer key. Leave it in and the model

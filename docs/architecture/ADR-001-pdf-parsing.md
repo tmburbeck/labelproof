@@ -64,6 +64,6 @@ research, personal use and companies under $5M in funding or revenue. Docling ha
 - 10 of the 100 truth tables were checked by eye against the PDF. All 10 matched.
 - Timings are from one 4-core machine with no graphics card, one parser at a time.
 
-**Rebuild the numbers:** `mkdir -p runs/parsers && for f in evals/results/parsers/*.gz; do gunzip -c $f > runs/parsers/$(basename ${f%.gz}); done && uv run python evals/parsers.py score`
+**Rebuild the numbers:** `mkdir -p runs/parsers && for f in evals/results/parsers/*.gz; do gunzip -c $f > runs/parsers/$(basename ${f%.gz}); done && uv run python evals/parsers.py score`, then `uv run python evals/parser_checks.py labels` and `digits`
 
 **Revisit when** 2.4 disagrees with this ranking, or a faster parser matches Docling without reading digits from images.

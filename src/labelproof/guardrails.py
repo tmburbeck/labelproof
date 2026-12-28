@@ -19,6 +19,7 @@ from .citations import Match, Source, normalise
 from .models import Extraction
 from .ndc import normalise_ndc
 from .units import (
+    Mention,
     Quantity,
     UnitError,
     check_per_unit,
@@ -28,7 +29,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.4.0"
+RULESET_VERSION = "1.5.0"
 
 
 class Severity(StrEnum):
@@ -69,6 +70,7 @@ class Report:
                 "findings": [asdict(f) for f in self.findings]}
 
 
+CONCENTRATION = {"mL", "L", "g", "mg"}  # denominators of a product; "mg/kg" and "mg/day" are doses
 STRENGTH_DIMENSIONS = {"mass", "activity", "equivalent", "amount", "percent"}
 
 _CI_HEADING = re.compile(r"^[ \t\f]*(?:4[ .]*)?CONTRAINDICATIONS[ \t]*:?[ \t]*$", re.MULTILINE)
@@ -155,12 +157,22 @@ class _Checker:
         elif not any(lookup(m.quantity.unit) == lookup(unit) for m in same_number):
             seen = ", ".join(sorted({m.raw_unit for m in same_number}))
             self.add("UNIT-02", path, f"claimed {value} {unit}, but the quote attaches {seen} to {value}")
-        elif not any(same_quantity(m.quantity, claim)
-                     # "500 mg in 100 mL" may be a 500 mg dose, but as a strength it needs the mL.
-                     or (is_dose and m.diluted and same_quantity(Quantity(v, m.quantity.unit), claim))
-                     for m in same_number):
-            seen = ", ".join(sorted({str(m.quantity) for m in same_number}))
-            self.add("UNIT-03", path, f"claimed {claim}, but the quote says {seen}: denominator differs")
+        else:
+            def agrees(m: Mention) -> bool:
+                # "500 mg in 100 mL" may be a 500 mg dose, but as a strength it needs the mL.
+                return same_quantity(m.quantity, claim) or (
+                    is_dose and m.diluted and same_quantity(Quantity(v, m.quantity.unit), claim))
+
+            # Read the amount where the quote stands. Its denominator may be just outside the quote: "Each mL contains | 5 mg",
+            # or "5 mg | /mL". Where a quote stands in several places, any reading may support a claim. But a bare
+            # "5 mg" cannot support a strength of 5 mg if in one of those places the label says 5 mg/mL.
+            places = self.src.places(quote)
+            read = [m for m in self.doc_quantities if m.quantity.value == v and lookup(m.quantity.unit) == lookup(unit)
+                    and any(a <= m.start < b for a, b in places)] or same_number
+            hides = not is_dose and not per_unit and any(m.quantity.per_unit in CONCENTRATION for m in read)
+            if hides or not any(agrees(m) for m in read):
+                says = ", ".join(sorted({str(m.quantity) for m in read}))
+                self.add("UNIT-03", path, f"claimed {claim}, but the label says {says}: denominator differs")
         self.notation(path, quote)
         return v
 
@@ -170,7 +182,7 @@ class _Checker:
             v, u = parse_number(value), lookup(unit)
         except UnitError:
             return
-        if u.canonical == "kg":
+        if u.canonical in ("kg", "lb"):
             self.add("NUM-04", path, f"{value} {unit} is a body weight, not a dose")
             return
         if u.dimension != "volume":

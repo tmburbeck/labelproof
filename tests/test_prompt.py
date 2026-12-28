@@ -11,7 +11,7 @@ from labelproof.units import UnitError, check_per_unit, lookup, parse_number
 def test_the_example_in_the_prompt_passes_its_own_rules():
     label = re.search(r"^<label>\n(.*?)\n</label>", prompt.SYSTEM, re.DOTALL | re.MULTILINE)[1]
     answer = re.search(r"^Example answer\n(\{.*\})$", prompt.SYSTEM, re.MULTILINE)[1]
-    assert verify(json.loads(answer), label).verdict is not Verdict.DEAD_LETTER
+    assert verify(prompt.read(answer).model_dump(), label).verdict is not Verdict.DEAD_LETTER
 
 
 def test_label_text_cannot_close_its_delimiter_or_send_control_tokens():
@@ -25,10 +25,32 @@ def test_parts_are_announced_only_when_the_label_was_split():
 
 
 def test_every_unit_the_model_may_write_is_one_the_guardrails_know():
-    for (model, name), words in prompt.UNITS.items():
-        for w in words:
-            check_per_unit(w) if name == "per_unit" else lookup(w)
-            assert (model, name) != ("Ingredient", "unit") or lookup(w).dimension in STRENGTH_DIMENSIONS
+    assert all(lookup(u).dimension in STRENGTH_DIMENSIONS for u in prompt.STRENGTH_UNITS)
+    for u in prompt.DOSE_UNITS:
+        lookup(u)
+    for p in prompt.STRENGTH_PER + prompt.DOSE_PER:
+        check_per_unit(p)
+
+
+@pytest.mark.parametrize("unit,parts", [
+    ("mg", ("mg", None, None)), ("mg/mL", ("mg", None, "mL")), ("mg/5 mL", ("mg", "5", "mL")), ("units/g", ("units", None, "g")),
+])
+def test_a_strength_unit_is_split_as_printed(unit, parts):
+    assert re.fullmatch(prompt.STRENGTH_UNIT, unit)
+    name = {"value": "X", "quote": "X"}
+    raw = {"labeler": None, "boxed_warning": None, "contraindications": [],
+           "products": [{"name": name, "dosage_form": None, "routes": [], "ndcs": [],
+                         "ingredients": [{"name": "x", "quote": "x", "value": "5", "unit": unit}]}],
+           "doses": [{"quote": "x", "low": "5", "high": None, "unit": "mg/kg/day"}]}
+    x = prompt.read(json.dumps(raw))
+    i, d = x.products[0].ingredients[0], x.doses[0]
+    assert (i.unit, i.per_value, i.per_unit) == parts and (d.unit, d.per_unit) == ("mg", "kg/day")
+
+
+@pytest.mark.parametrize("raw", ["", "null", "[]", "{}", '{"products": 5}', '{"products": [null], "doses": []}'])
+def test_an_answer_that_is_not_a_record_is_refused(raw):
+    with pytest.raises((ValueError, KeyError, TypeError)):
+        prompt.read(raw)
 
 
 @pytest.mark.parametrize("n", ["5", "0.25", ".5", "100,000", "1,000.5", "1/2", "2-1/2", "1234567"])

@@ -6,7 +6,6 @@ job state are committed together. Stopping and starting again is safe: finished 
 
 from __future__ import annotations
 
-import json
 import subprocess
 import time
 from dataclasses import dataclass
@@ -14,12 +13,10 @@ from http.client import HTTPException
 
 import psycopg
 from psycopg.types.json import Jsonb
-from pydantic import ValidationError
 
 from labelproof import chunker, prompt
 from labelproof.client import CallFailed, Reply, spend_guard
 from labelproof.guardrails import RULESET_VERSION, Verdict, verify
-from labelproof.models import Extraction
 
 BREAKER_AFTER = 50
 BREAKER_RATE = 0.5
@@ -152,8 +149,8 @@ class Worker:
             self.conn.execute("SELECT pipeline.renew_lease(%s, %s, %s, make_interval(secs => %s))", (job, self.name, attempt, self.lease_s))
             raw = self._call(job, attempt, chunk, prompt.user_message(text[a:b], n, len(chunks)))
             try:
-                parts.append(Extraction.model_validate(json.loads(raw)))
-            except (ValueError, ValidationError, RecursionError) as e:
+                parts.append(prompt.read(raw))
+            except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as e:
                 raise CallFailed("schema_invalid", str(e)[:300], True) from e
         merged, conflicts = chunker.merge(parts)
         payload = merged.model_dump()

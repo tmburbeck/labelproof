@@ -123,6 +123,9 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 34 | The run stored the model's full path, so moving the file made the run impossible to resume, and exports showed private folder names | Neither | Reading an export |
 | 35 | The model could write `daily` as a number or `topical system` as a unit, and wrote strengths before copying the sentence that supports them | False alarm | Comparing three models |
 | 36 | `creatinine clearance 70 mL/min` was accepted as a dose of 70 mL per minute | **Escape** | Reading the first label accepted with prompt v4 |
+| 37 | `Each mL contains digoxin 5 mg` was read as 5 mg. The right answer, 5 mg/mL, was blocked and the wrong one, 5 mg, was accepted. 16 of 50 dev labels print a strength in this way or as `5 mg digoxin per mL` | **Escape** and false alarm | Reading dead letters |
+| 38 | The fault test for dropped denominators skipped exactly those labels, so it reported 229 of 229 while 44 more were never tried | Benchmark | Fixing 37 |
+| 39 | Asked for the parts of a unit one by one, the model invented `per m2` for plain mg doses | False alarm | Reading dead letters |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -133,7 +136,9 @@ The rule itself was right and did not change.
 says so; the label in progress loses one attempt. Test: `test_a_dead_model_server_stops_the_run_and_costs_one_attempt`. **32.** One retry only.
 **33.** The example is now an absurd dose (drops on a pet's paw), so a copy is easy to spot. **34.** Only the file name is stored. **35.** The output schema allows only
 numbers, known units and at most 10 doses, and puts the quote first. **36.** New rule NUM-04. Test: `test_a_kidney_test_or_body_weight_is_not_a_dose`.
-Doses have no answer key, so the score would never have shown this one.
+Doses have no answer key, so the score would never have shown this one. **37, 38.** Ruleset 1.5.0 reads the amount where the quote stands in the
+label: now 273 of 273. Tests: `test_a_denominator_may_come_first_and_cannot_be_dropped` and the one below it. **39.** Prompt v5: the model writes the
+unit as printed, `mg/5 mL`, and code splits it.
 
 ## Open
 

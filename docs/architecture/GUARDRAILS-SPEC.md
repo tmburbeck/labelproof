@@ -1,6 +1,6 @@
 # Guardrails and scoring specification
 
-Ruleset 1.4.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/scoring.py`.
+Ruleset 1.5.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/scoring.py`.
 
 ## What this layer proves
 
@@ -66,6 +66,10 @@ quote says `500 mcg`, the answer `0.5 mg` blocks under NUM-02. Code converts aft
 
 **Lists.** In `1, 2 and 5 mg`, every number takes the unit. `500 mg in 100 mL` may be a 500 mg *dose*, but as a
 *strength* it must keep its denominator.
+
+**Denominators away from the number.** `Each mL contains digoxin 5 mg` and `5 mg digoxin per mL` both mean 5 mg/mL. A quote is read where it
+stands in the label, so a quote that stops just short of its denominator does not hide it. If a bare `5 mg` stands in several
+places and one of them is a concentration, it cannot support a plain 5 mg strength; a longer quote can.
 
 UNIT-05 follows the [Joint Commission "Do Not Use" list](https://www.jointcommission.org/facts_about_do_not_use_list/)
 (`U`, `IU`, trailing zero, missing leading zero) and the
@@ -145,38 +149,39 @@ starting positions, to be confirmed after the dev run and **before** the test sp
 
 ## 5. Measured results
 
-Fault injection, 2026-12-28, ruleset 1.2.0 (1.3.0 only adds ENV-04, which needs a split label; 1.4.0 only adds NUM-04, and these records have no doses), on `pdfplumber` text of 550 official DailyMed PDFs. Each fault corrupts one thing in an otherwise
-correct record. Cells show caught / applied. No model was involved.
+Fault injection, 2026-12-28, ruleset 1.5.0, on `pdfplumber` text of 550 official DailyMed PDFs. Each fault corrupts one thing in an
+otherwise correct record. Cells show caught / applied. No model was involved.
 
 | Fault | Dev, 50 labels | Test, 500 labels | Main rule |
 |---|---|---|---|
-| Unit swapped, mg and mcg | 37 / 37 | 350 / 350 | UNIT-02 |
-| Unit swapped in value and quote | 37 / 37 | 345 / 345 | CIT-01 |
-| Tenfold error | 45 / 45 | 432 / 432 | NUM-02 |
-| Fabricated quote | 46 / 46 | 436 / 436 | CIT-01 |
-| Number cut out of a longer one | 44 / 44 | 430 / 430 | CIT-02 |
-| Denominator dropped | 26 / 26 | 229 / 229 | UNIT-03 |
-| NDC digits transposed | 42 / 42 | 395 / 395 | CIT-03 |
-| Contraindications missing | 45 / 45 | 414 / 414 | COV-01 |
-| Contraindications truncated | 24 / 24 | 211 / 211 | COV-02 |
-| Boxed warning missing | 16 / 16 | 138 / 138 | COV-01 |
-| Output cut off | 46 / 46 | 436 / 436 | ENV-01, ENV-02 |
-| **Wrong fact, real quote** | **0** / 45 | **0** / 426 | none |
-| **A product left out** | **0** / 9 | **0** / 94 | none |
+| Unit swapped, mg and mcg | 42 / 42 | 378 / 378 | UNIT-02 |
+| Unit swapped in value and quote | 42 / 42 | 372 / 372 | CIT-01 |
+| Tenfold error | 46 / 46 | 427 / 427 | NUM-02 |
+| Fabricated quote | 47 / 47 | 431 / 431 | CIT-01 |
+| Number cut out of a longer one | 45 / 45 | 425 / 425 | CIT-02 |
+| Denominator dropped | 31 / 31 | 273 / 273 | UNIT-03 |
+| NDC digits transposed | 42 / 42 | 391 / 391 | CIT-03 |
+| Contraindications missing | 46 / 46 | 409 / 409 | COV-01 |
+| Contraindications truncated | 24 / 24 | 208 / 208 | COV-02 |
+| Boxed warning missing | 16 / 16 | 131 / 131 | COV-01 |
+| Output cut off | 47 / 47 | 431 / 431 | ENV-01, ENV-02 |
+| **Wrong fact, real quote** | 10 / 46 | 69 / 411 | UNIT-03, by luck |
+| **A product left out** | 0 / 9 | 0 / 92 | none |
 
-**Correct records wrongly blocked:** 4 of 50 dev, 64 of 500 test. Under ruleset 1.0.0 these were 13 and 130. Most of the rest are COV-03: the
-strength is not in the text in a comparable form, such as nitrogen gas, or ciprofloxacin at 0.3% as base against 3.5 mg/mL as the salt.
-Those go to a person, which is the intended result.
+**Correct records wrongly blocked:** 3 of 50 dev, 69 of 500 test. Under ruleset 1.0.0 these were 13 and 130. Most are COV-03: the
+strength is not in the text in a comparable form, such as nitrogen gas. On the test split 16 are UNIT-03: the stand-in quotes a bare
+`5 mg` that means different things in different places. All go to a person, which is the intended result.
 
 **How far to trust this.** The same author wrote the rules and the faults, so this shows the rules do what they say, not how a real
 model fails. Rules were changed after looking at dev labels only; for the test split, only totals were viewed.
+UNIT-03 in ruleset 1.5.0 took four tries, and the test totals were seen after each, so for that rule the test split is no longer untouched.
 
 ## 6. Known gaps
 
 | Gap | Seen on | Plan |
 |---|---|---|
-| Correctly quoted wrong fact | Fault injection, 0 of 426 | 4.1, 4.4 |
-| Omitted product | Fault injection, 0 of 94 | 4.2 |
+| Correctly quoted wrong fact | Fault injection, 69 of 411 caught | 4.1, 4.4 |
+| Omitted product | Fault injection, 0 of 92 | 4.2 |
 | Boxed warning with neither a marker in the text nor a drawn box | 1 of 144 boxed test labels | Accepted |
 | Contraindications section with no heading found | 14 of 473 test labels, 1 of 48 dev | Same |
 | Units inherited down a table column, such as `Dose (mcg)` | Digoxin label | 4.3 |

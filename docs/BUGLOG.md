@@ -116,11 +116,24 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 27 | Merging the parts of a split label changed the order of the items | Neither | Its own test |
 | 28 | Files were read without naming an encoding. On Windows, `®` and `µ` would have been misread | Both | Writing the Windows instructions |
 | 29 | Prompt v1's own example quoted `NDC 99999-123-30`, so the model wrote `NDC ` where the label prints `NDC:`, and correct records were blocked | False alarm | First real run |
+| 30 | The model server grew to 13.9 GB and was killed for lack of memory. Its prompt cache may use 8 GB by default | Neither | First 10-label run |
+| 31 | After the server died, the run went on and used up every remaining label's attempts within seconds: 5 labels were dead-lettered for no fault of their own | False alarm | First 10-label run |
+| 32 | A label that timed out after 30 minutes would have been tried five times | Neither | First 10-label run |
+| 33 | The model reused the prompt's example dose, `Take 25 mg to 50 mg orally once daily.`, with new numbers, on two injectable drugs. CIT-01 blocked both | False alarm | First 10-label run |
+| 34 | The run stored the model's full path, so moving the file made the run impossible to resume, and exports showed private folder names | Neither | Reading an export |
+| 35 | The model could write `daily` as a number or `topical system` as a unit, and wrote strengths before copying the sentence that supports them | False alarm | Comparing three models |
+| 36 | `creatinine clearance 70 mL/min` was accepted as a dose of 70 mL per minute | **Escape** | Reading the first label accepted with prompt v4 |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
 **28.** Every read and write names UTF-8. A lint rule, PLW1514, catches most new cases. **29.** Prompt v2 asks for the bare value as the quote.
 The rule itself was right and did not change.
+
+**30.** `docs/RUN-LOCAL.md` now starts the server with `--cache-ram 0`; memory stays near 9.8 GB. **31.** When the server stops answering, the run stops and
+says so; the label in progress loses one attempt. Test: `test_a_dead_model_server_stops_the_run_and_costs_one_attempt`. **32.** One retry only.
+**33.** The example is now an absurd dose (drops on a pet's paw), so a copy is easy to spot. **34.** Only the file name is stored. **35.** The output schema allows only
+numbers, known units and at most 10 doses, and puts the quote first. **36.** New rule NUM-04. Test: `test_a_kidney_test_or_body_weight_is_not_a_dose`.
+Doses have no answer key, so the score would never have shown this one.
 
 ## Open
 

@@ -181,7 +181,7 @@ extraction with its findings when there is one, and a `detail` object.
 | `parse_failed` | Unreadable or empty PDF | No | Fix the parser, requeue |
 | `input_too_large` | A single table exceeds the chunk limit | No | Special handling or discard |
 | `rate_limited` | HTTP 429 after SDK retries | Yes | Lower concurrency, requeue |
-| `api_error` | 5xx, timeout, connection | Yes | Requeue |
+| `api_error` | 5xx, timeout, connection | Yes. A timeout only once | Requeue |
 | `refusal` | Model declined | No | Review the text; correct by hand |
 | `output_truncated` | `stop_reason: max_tokens` | No | Raise the limit or chunk, requeue |
 | `schema_invalid` | `schema_enforcement_failed`, or fails validation | Yes, once | Check the schema allows "not stated" |
@@ -230,6 +230,7 @@ SELECT * FROM pipeline.run_reconciliation WHERE run_id = 1;
 | Worker finishes after losing its lease | Refused, `LP001` |
 | Output cut off but still valid JSON | ENV-01 blocks on the stop reason |
 | Chunker drops text | ENV-03 blocks |
+| Model server dies | The run stops with a message. The label in progress loses one attempt; the rest stay queued |
 | Rate limits | SDK retries, then job backoff, then dead letter |
 | A bad prompt blocks everything | Dead-letter rate spikes. The worker stops the run when over 50% of its first 50 finished jobs were dead-lettered |
 | A rule is found to be wrong | Fix it, bump the version, run again. Accepted results stay as they were |

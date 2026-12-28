@@ -22,6 +22,7 @@ uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run oracle=data/
 
 | Document | Answers |
 |---|---|
+| [PROBLEM-AND-PURPOSE](docs/PROBLEM-AND-PURPOSE.md) | What problem this tackles, and what the project is for |
 | [PLAN](docs/PLAN.md) | What gets built, in what order, and what "done" means |
 | [SYSTEM](docs/architecture/SYSTEM.md) | How it works: pipeline, database schema, dead-letter queue |
 | [ADR-001](docs/architecture/ADR-001-pdf-parsing.md) | Which PDF parsers, with benchmark results |

@@ -70,7 +70,7 @@ class LlamaServer:
         self._open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
         props = self._request("/props")
         self.context = int(props["default_generation_settings"]["n_ctx"])
-        self.model = props.get("model_alias") or os.path.basename(props["model_path"])
+        self.model = os.path.basename((props.get("model_alias") or props["model_path"]).replace("\\", "/"))  # never a full path
 
     def _request(self, path: str, body: dict | None = None, timeout: float | None = None) -> dict:
         data = None if body is None else json.dumps(body).encode()

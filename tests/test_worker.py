@@ -155,7 +155,7 @@ def test_a_worker_that_lost_its_lease_changes_nothing(pipe):
 def test_stopping_and_continuing_repeats_no_finished_label(pipe, capsys):
     pipe.docs(10)
     base = ["--dsn", pipe.dsn, "run", "r", "--server", pipe.stub.url]
-    run, w = pipe.start(pipe.client(max_output=6000)), None
+    run = pipe.start()
     w = pipe.worker(run)
     assert w.work(max_jobs=5) == 5
     assert cli.main(base) == 0  # the same command a person would run again

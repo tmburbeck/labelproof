@@ -4,8 +4,8 @@ Extracts structured data from FDA drug labels and refuses to release anything it
 A model proposes, with a verbatim quote for every claim. Deterministic code checks each claim against
 the source. Whatever fails goes to a dead-letter queue with the rule that stopped it.
 
-**Status:** Phases 0 and 1 are complete, and Phase 2 except for a step that needs the model: guardrails, scorer, database schema, and a benchmark of 550 real labels. The model has not
-been called yet and there are no accuracy results. See [the plan](docs/PLAN.md).
+**Status:** Phases 0 and 1 are complete. Phase 2 lacks one step that needs model results. Phase 3 is built and runs end to end with a local
+model on a few development labels; there are no accuracy results yet. See [the plan](docs/PLAN.md), or [run it yourself](docs/RUN-LOCAL.md).
 
 The benchmark is stored in `benchmark/`, because DailyMed changes daily and a new download gives different labels. Unpack it with
 `mkdir -p data/dev data/test && gunzip -c benchmark/dev.jsonl.gz > data/dev/pdf-cases.jsonl && gunzip -c benchmark/test.jsonl.gz > data/test/cases.jsonl`.
@@ -28,6 +28,7 @@ uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run oracle=data/
 | [DECISIONS](docs/architecture/DECISIONS.md) | Why it is built this way, and what each choice costs |
 | [GUARDRAILS-SPEC](docs/architecture/GUARDRAILS-SPEC.md) | Every validation rule and how runs are scored |
 | [QA](docs/QA.md) | The test for each plan item, with recorded results |
+| [RUN-LOCAL](docs/RUN-LOCAL.md) | How to run it on your own computer for free |
 | [BUGLOG](docs/BUGLOG.md) | Each bug found and its fix |
 
 For research and engineering demonstration. Not for clinical use.

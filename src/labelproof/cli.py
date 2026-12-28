@@ -69,7 +69,7 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument("--split", choices=("dev", "test"), default="dev")
     r.add_argument("--limit", type=int)
     r.add_argument("--server", default="http://127.0.0.1:8080", help="llama.cpp server on this computer")
-    r.add_argument("--max-output", type=int, default=6000)
+    r.add_argument("--max-output", type=int, default=3000, help="tokens; a longer answer is cut off and dead-lettered")
     r.add_argument("--timeout", type=float, default=1800, help="seconds allowed for one model call")
     r.add_argument("--claude", metavar="MODEL", help="use `claude -p` instead; this uses your plan's limits")
     r.add_argument("--effort", default="medium")

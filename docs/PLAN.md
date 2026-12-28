@@ -69,12 +69,12 @@ inferred from a source-NDC entry in the XML.
 ## Phase 3: Extraction
 
 - [ ] 3.1 Prompt version 1, developed on the dev split only
-- [ ] 3.2 Model client with a local backend and a `claude -p` backend: structured output, stop reasons, usage logging
-- [ ] 3.3 Chunker with overlap and merge, used only above the token limit
-- [ ] 3.4 Worker: claim, extract, verify, accept or dead-letter
+- [x] 3.2 Model client with a local backend and a `claude -p` backend: structured output, stop reasons, usage logging
+- [x] 3.3 Chunker with overlap and merge, used only above the token limit
+- [x] 3.4 Worker: claim, extract, verify, accept or dead-letter
 - [ ] 3.5 Resumable bulk runs on the local model (replaces Message Batches, which is paid)
-- [ ] 3.6 Spend guard: refuse to start if a paid API key is configured, unless `budget_usd` is above 0
-- [ ] 3.7 Dead-letter triage command: list, show evidence, requeue, correct, discard
+- [x] 3.6 Spend guard: refuse to start if a paid API key is configured, unless `budget_usd` is above 0
+- [x] 3.7 Dead-letter triage command: list, show evidence, requeue, correct, discard
 
 **Exit:** 50 dev labels run end to end, and every one is accepted or dead-lettered.
 

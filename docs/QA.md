@@ -88,13 +88,22 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-3.1 | Search the prompt for dev and test label text | None found | ⬜ |
-| QA-3.2 | Stub server returns each stop reason, 429, 500, timeout and broken JSON | Each reaches the reason in SYSTEM section 6; usage logged every time | ⬜ |
-| QA-3.3 | Chunk a 300,000-token text; then drop one chunk | Full coverage, no split tables; ENV-03 blocks the dropped one; a request over the model's window is refused before sending | ⬜ |
-| QA-3.4 | Four workers on 50 labels; kill one | Reconciliation: 50 total, 0 in flight, no duplicates | ⬜ |
+| QA-3.1 | Search the prompt for dev and test label text | None found | ✅ |
+| QA-3.2 | Stub server returns each stop reason, 429, 500, timeout and broken JSON | Each reaches the reason in SYSTEM section 6; usage logged every time | ✅ |
+| QA-3.3 | Chunk a 300,000-token text; then drop one chunk | Full coverage, no split tables; ENV-03 blocks the dropped one; a request over the model's window is refused before sending | ✅ |
+| QA-3.4 | Four workers on 50 labels; kill one | Reconciliation: 50 total, 0 in flight, no duplicates | ✅ |
 | QA-3.5 | Stop a 10-label local run halfway, then restart | Finished labels not repeated; all 10 accounted for | ⬜ |
-| QA-3.6 | Start a $0 run with `ANTHROPIC_API_KEY` set | Refuses to start; no request sent | ⬜ |
-| QA-3.7 | Requeue, correct and discard one letter each; try an invalid correction | Recorded with name and reason; the invalid one refused | ⬜ |
+| QA-3.6 | Start a $0 run with `ANTHROPIC_API_KEY` set | Refuses to start; no request sent | ✅ |
+| QA-3.7 | Requeue, correct and discard one letter each; try an invalid correction | Recorded with name and reason; the invalid one refused | ✅ |
+
+**Evidence, 2026-12-28**
+- QA-3.1: no 8-word run of the prompt occurs in any of the 550 labels. The example label is invented. `tests/test_prompt.py` checks the example passes its own rules.
+- QA-3.2: `test_every_failure_reaches_its_reason_and_is_logged`, ten cases against a stub server and a real database. `claude -p` is tested only with a stand-in command; it has not been run for real.
+- QA-3.3: `tests/test_chunker.py`, on a generated text of 1.2 million characters, about 300,000 tokens. On the 50 dev labels at 30,000 characters per part: every character covered, none refused. Tables are recognised from their caption and from rows of numbers, so an uncaptioned table of words could still be cut.
+- QA-3.4: `test_four_workers_with_one_killed_finish_every_label_exactly_once`: four real processes, one killed with SIGKILL while holding a label. 50 accepted, 0 in flight, no duplicates.
+- QA-3.5: SMOKE
+- QA-3.6: `test_a_zero_budget_run_with_a_paid_key_sends_nothing`. The key's value is never printed.
+- QA-3.7: `test_triage_requeue_correct_and_discard`. A correction that breaks a rule is refused and the letter stays open.
 
 ## Phase 4: Known gaps
 

@@ -61,7 +61,7 @@ def spend_guard(budget_usd: float, env: Mapping[str, str] = os.environ) -> None:
 
 
 class LlamaServer:
-    def __init__(self, url: str = "http://127.0.0.1:8080", *, max_output: int = 6000, timeout: float = 1800):
+    def __init__(self, url: str = "http://127.0.0.1:8080", *, max_output: int = 3000, timeout: float = 1800):
         if urlsplit(url).hostname not in LOCAL:
             raise SpendRefused(f"{url} is not on this computer; only a local model server is free and private")
         self.url, self.max_output, self.timeout = url.rstrip("/"), max_output, timeout

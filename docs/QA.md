@@ -1,0 +1,124 @@
+# QA plan and results
+
+One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done when its test passes and the evidence is written here.
+
+**Rules**
+- Record the command, the date and what it printed. "Works" is not evidence.
+- A skipped test is not a pass. A failed test stays recorded; add the re-test below it.
+- Each failure gets a row in [BUGLOG.md](BUGLOG.md) and a regression test.
+
+**Status:** ✅ passed · ❌ failed · ⬜ not run
+
+## Run this at the end of every phase
+
+| Check | Command | Expect |
+|---|---|---|
+| Tests | `uv run pytest -q` | All pass, **0 skipped** |
+| Lint | `uv run ruff check .` | `All checks passed!` |
+| Guardrails | `uv run python evals/fault_injection.py --cases data/dev/cases.jsonl` | Exit 0 |
+| Docs | Compare rule tables with `guardrails.py` | Same rules and severities |
+
+## Phase 0: Verification core
+
+| ID | Test | Expect | Status |
+|---|---|---|---|
+| QA-0.1 | `pytest tests/test_units.py` | Exact conversions; `units → mg` refused; list, fraction and compound units parsed | ✅ |
+| QA-0.2 | `pytest tests/test_citations.py` | Typography forgiven; changed digits or units never; `5 mg` inside `2.5 mg` flagged | ✅ |
+| QA-0.3 | `pytest tests/test_guardrails.py tests/test_ndc.py` | Every rule fires on its own fault; a good record has no findings; bad JSON never raises | ✅ |
+| QA-0.4 | `pytest tests/test_spl.py`, then build cases from 16 real labels | Key absent from the text; leaks rejected; 16 written, 0 rejected | ✅ |
+| QA-0.5 | `pytest tests/test_scoring.py` | Errors classified; missing output counted; exit codes 0, 1, 2; regression detected | ✅ |
+| QA-0.6 | Fault injection on 16 real labels | All must-catch faults blocked; no correct record blocked | ✅ |
+| QA-0.7 | `pytest tests/test_schema.py` on PostgreSQL 16 | No double claims; blocked work cannot be accepted; worker cannot read the key | ✅ |
+| QA-0.8 | Run the `Stop` hook command by hand | Exit 0 when tests pass, 2 when one fails | ✅ |
+
+**Evidence, 2026-12-28**
+- Suite: `152 passed`, none skipped. Lint clean.
+- Cases: `16 cases written, 0 files rejected`.
+- Fault injection: exit 0, 16 of 16 correct records accepted, 11 of 11 must-catch faults blocked. Table in [GUARDRAILS-SPEC](architecture/GUARDRAILS-SPEC.md#5-measured-results).
+- Can the tests fail? 11 deliberate breakages in the source and schema: 10 caught at first, 11 after adding a test (BUGLOG 10).
+- Hook command: exit 0 with the suite passing, exit 2 with a failing test added.
+- Scorer on the oracle: strength, NDC, labeler, form and route F1 1.000; boxed warning 0.933; contraindications recall 93.5%. The shortfall comes from two labels whose sections lack a
+  recognisable heading, so the oracle cannot find them. `--gate` correctly **fails**: 16 documents cannot support a 1% claim.
+
+## Phase 1: Real data
+
+| ID | Test | Expect | Status |
+|---|---|---|---|
+| QA-1.1 | Request label XML and PDF from DailyMed | HTTP 200 | ✅ |
+| QA-1.2 | Download 20, kill it halfway, restart | 20 pairs, no duplicates, hashes match, PDF and XML versions agree | ✅ |
+| QA-1.3 | Print the sample by stratum | Every stratum filled; no ingredient more than 3 times | ✅ |
+| QA-1.4 | Build the manifests twice; compare; intersect ingredients | Identical files; empty intersection | ✅ |
+| QA-1.5 | Search all PDF text for the product-table headings; then plant one | None found; the planted case is rejected | ✅ |
+| QA-1.6 | Two passes by hand over 20 random keys | At least 19 fully correct; each mismatch explained | ✅ |
+| QA-1.7 | Load twice; query `evals.answer_keys` as the worker | Second load adds nothing; permission denied | ✅ |
+| QA-1.8 | Open a pull request with a failing test | CI blocks it, and schema tests ran rather than skipped | ⬜ |
+
+**Evidence, 2026-12-28**
+- QA-1.1: 6 labels requested. PDF 200 for all 6; XML 200 for 5, and 404 for metformin (likely withdrawn; its PDF is still served).
+- Early check for 1.5: the leak detector fires on all 6 untouched PDFs, in both `pdftotext` modes, and on none of the 5 after cutting. QA-1.5 stays open until it covers all 550.
+- Fault injection on those 5 official PDFs: 5 of 5 correct records accepted, all must-catch faults blocked, in both modes.
+- QA-1.2: 20 labels, process killed with 16 of 40 files on disk. Restart fetched the other 24; 40 of 40 hashes match the manifest; no partial files.
+- QA-1.3: all 16 strata filled (`manifests/summary.json`); no ingredient more than 3 times; 550 distinct labels.
+- QA-1.4: selection repeated, files identical; no shared ingredient. The repeat used the same downloaded index and files. DailyMed changes daily, so a fresh index gives a different sample.
+- QA-1.5: 0 of 550 texts contain a product-table marker. A planted table is rejected by `test_uncertain_cuts_are_refused`. At least 97% of the XML's words survive the cut in every dev label.
+- QA-1.6: 20 random **dev** keys against the PDF's own product table, contraindications and boxed text: 20 correct. One pass by Claude, not two, and not by a pharmacist. Test keys were not opened.
+- QA-1.7: 550 loaded; second load added 0; the worker role was refused.
+- QA-1.8: waiting for a GitHub repository.
+
+## Phase 2: Parsing
+
+| ID | Test | Expect | Status |
+|---|---|---|---|
+| QA-2.1 | Review 10 of the 100 table truths beside the PDF | All correct; merged cells handled consistently | ⬜ |
+| QA-2.2 | Run each adapter twice on 5 PDFs | Same output both times; versions and licences recorded | ⬜ |
+| QA-2.3 | Score a perfect table, a shuffled one, and one missing a row | 1.0; clearly lower; row loss visible | ⬜ |
+| QA-2.4 | Compare run configurations | Only the parser differs | ⬜ |
+| QA-2.5 | Rebuild every number in ADR-001 from its run id | All match | ⬜ |
+
+## Phase 3: Extraction
+
+| ID | Test | Expect | Status |
+|---|---|---|---|
+| QA-3.1 | Search the prompt for dev and test label text | None found | ⬜ |
+| QA-3.2 | Stub server returns each stop reason, 429, 500, timeout and broken JSON | Each reaches the reason in SYSTEM section 6; usage logged every time | ⬜ |
+| QA-3.3 | Chunk a 300,000-token text; then drop one chunk | Full coverage, no split tables; ENV-03 blocks the dropped one; a request over the model's window is refused before sending | ⬜ |
+| QA-3.4 | Four workers on 50 labels; kill one | Reconciliation: 50 total, 0 in flight, no duplicates | ⬜ |
+| QA-3.5 | Stop a 10-label local run halfway, then restart | Finished labels not repeated; all 10 accounted for | ⬜ |
+| QA-3.6 | Start a $0 run with `ANTHROPIC_API_KEY` set | Refuses to start; no request sent | ⬜ |
+| QA-3.7 | Requeue, correct and discard one letter each; try an invalid correction | Recorded with name and reason; the invalid one refused | ⬜ |
+
+## Phase 4: Known gaps
+
+| ID | Test | Expect | Status |
+|---|---|---|---|
+| QA-4.1 | `wrong_fact_real_quote` fault | Catch rate above 0 of 16; false alarms still 0 | ⬜ |
+| QA-4.2 | `product_omitted` fault | Catch rate above 0 of 5; false alarms still 0 | ⬜ |
+| QA-4.3 | Remove one row from an extracted table | Blocked | ⬜ |
+| QA-4.4 | Plant 3 wrong records among 50 accepted for review | Reviewer finds all 3 | ⬜ |
+
+## Phase 5: Benchmark
+
+| ID | Test | Expect | Status |
+|---|---|---|---|
+| QA-5.1 | Score the small-model run; check 10 "errors" by hand | 500 accounted for; error labels right | ⬜ |
+| QA-5.2 | Compare the two runs' configurations | Only model and effort differ | ⬜ |
+| QA-5.3 | Recalculate the matrix from `model_calls`; check recorded spend | Figures match; spend is $0 | ⬜ |
+| QA-5.4 | Pull request whose stored outputs come from a weakened prompt | CI fails, naming the field that dropped | ⬜ |
+| QA-5.5 | 50 labels with altered strengths | Every answer follows the altered text or is blocked | ⬜ |
+
+## Phase 6: Stress
+
+| ID | Test | Expect | Status |
+|---|---|---|---|
+| QA-6.1 | 2,000+ documents | Finishes within budget | ⬜ |
+| QA-6.2 | Inject 5% each of 429, 500, broken JSON and truncation; kill a worker | Each reaches its expected reason | ⬜ |
+| QA-6.3 | `SELECT * FROM pipeline.run_reconciliation` | `total = accepted + dead_letter`, `in_flight = 0` | ⬜ |
+| QA-6.4 | Check each postmortem | Links to a run id; cause reproduced by a test; before and after on the same documents | ⬜ |
+
+## Phase 7: Final push
+
+| ID | Test | Expect | Status |
+|---|---|---|---|
+| QA-7.1 | Check all six places for the paid-key note; compare its prices with the official page | Present, consistent and current | ⬜ |
+| QA-7.2 | Follow the README on a clean machine with no key set | Works from start to finish; nothing is billed | ⬜ |
+| QA-7.3 | Scan every commit for keys and `.env` | None found | ⬜ |

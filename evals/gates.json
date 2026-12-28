@@ -1,0 +1,8 @@
+{
+  "max_silent_wrong_ci95_upper": 0.01,
+  "max_silent_omission_rate": 0.02,
+  "min_accept_rate": 0.80,
+  "max_no_output": 0,
+  "min_f1": {"ingredient_strength": 0.98, "ndc": 0.97, "boxed_warning": 0.99},
+  "max_f1_drop_vs_baseline": 0.01
+}

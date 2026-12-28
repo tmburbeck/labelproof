@@ -1,0 +1,238 @@
+# System architecture
+
+How a label becomes a verified record or a dead letter. Reasons are in [DECISIONS.md](DECISIONS.md); rules are in
+[GUARDRAILS-SPEC.md](GUARDRAILS-SPEC.md).
+
+**Status:** the verifier, scorer and database schema exist and are tested. The downloader, PDF parser, model client
+and worker are designed here and built in Phases 1 to 3.
+
+## 1. Guarantees
+
+1. **Nothing unverified is released.** The database refuses to mark a job accepted without a verified extraction free of blocking findings.
+2. **Nothing disappears.** Every document in a finished run is accepted or dead-lettered, and one query proves it.
+3. **Every value is traceable** to its characters in a stored text, a parser version, a prompt hash and a model call.
+4. **The pipeline cannot see the answer key.** Its database role has no access to that schema.
+
+## 2. Pipeline
+
+```mermaid
+flowchart LR
+  D[DailyMed PDF] --> P[Parse]
+  P --> C[Chunk if needed]
+  C --> E[Extract with Claude]
+  E --> V{Verify}
+  V -->|pass| R[(Released)]
+  V -->|block| Q[(Dead-letter queue)]
+  Q -->|requeue| P
+  Q -->|corrected| R
+  X[DailyMed XML] --> K[(Answer key)]
+  K --> S[Score]
+  R --> S
+  Q --> S
+```
+
+| Stage | Input → output | Fails to |
+|---|---|---|
+| **Acquire** | Set id → PDF and XML of the same version, SHA-256 | `fetch_failed` |
+| **Parse** | PDF → text with table structure. Product-data table removed | `parse_failed` |
+| **Chunk** | Text → character spans. One span unless over the limit | `input_too_large` |
+| **Extract** | Span → JSON matching `models.py` | See section 6 |
+| **Verify** | JSON + full text → findings and verdict | `guardrail_block` |
+| **Score** | Verdicts + answer key → metrics | Not part of the pipeline; runs under its own role |
+
+Each stage stores its output before the next begins. A retry reuses the stored parse, so it never pays for the same parse twice.
+
+## 3. Extraction contract
+
+Defined in `src/labelproof/models.py`; the same class generates the model's output schema and validates what comes back.
+
+- Every claim carries a verbatim `quote`.
+- Numbers are strings, so the validators see `0.10` and `1,000` as written.
+- `null` or an empty list means the document does not say. Unknown keys are rejected.
+- Values are transcribed as printed. The model does no conversion.
+
+### Model request
+
+The API settings below apply only if credits become available. Local backends need the same schema enforcement and stop-reason reporting.
+
+| Setting | Value | Reason |
+|---|---|---|
+| Models | Two local open models; Claude on a small sample | $0 budget, see decision 12 |
+| Output | `output_config.format` with a JSON schema | Limits malformed JSON |
+| Effort | Set explicitly and stored on the run | Both default to `medium`; a default could change |
+| Cache | Breakpoint after the shared prompt | The prompt repeats for every label |
+| Fallback model | None | A run must measure one model. A refusal is dead-lettered |
+
+Label text is untrusted input. It goes in the user message between delimiters, the model gets no tools, and any
+instruction hidden in a label can only change output that then has to pass verification.
+
+### Chunking
+
+One request holds a whole label when it fits. The limit is the model's context window, minus the prompt and reserved output. Above it, split at section boundaries, never inside a
+table, repeating the previous 5% as overlap. Merge by removing items with the same value and source position; if two chunks
+disagree on a field, dead-letter the document. ENV-03 then confirms the spans cover the entire text.
+
+The client counts tokens before sending and refuses input over the limit, because some local runtimes cut long input without an error.
+ENV-03 cannot see that: it checks what was sent, not what the model read.
+
+## 4. Job lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued
+  queued --> running: claim_jobs
+  running --> waiting: wait_for_batch
+  waiting --> running: resume_batch_job
+  running --> queued: fail_job, retryable
+  running --> queued: lease expired
+  running --> accepted: accept_job
+  running --> dead_letter: fail_job
+  dead_letter --> queued: resolve, requeued
+  accepted --> [*]
+  dead_letter --> [*]
+```
+
+- **Claiming** uses `FOR UPDATE SKIP LOCKED`, so workers never wait for each other or take the same job.
+- **Leases** recover crashed workers. An expired lease returns the job to the queue at the next claim.
+- **Fencing:** each claim raises `attempt`, and every later call must present it. A worker that stalled past its lease cannot overwrite its replacement's result.
+- **Batches** (unused while the budget is $0) park the job in `waiting` without a lease, since a batch can take up to 24 hours. The batch poller must also resolve expired batches, because a `waiting` job never times out by itself.
+
+## 5. Database schema
+
+PostgreSQL 15 or later; tested on 16. Full DDL: [`db/schema.sql`](../../db/schema.sql).
+
+```mermaid
+erDiagram
+  documents ||--o{ document_texts : "parsed as"
+  documents ||--o{ jobs : ""
+  runs ||--o{ jobs : ""
+  jobs ||--o{ chunks : ""
+  document_texts ||--o{ chunks : ""
+  jobs ||--o{ model_calls : ""
+  jobs ||--o{ extractions : "one per attempt"
+  extractions ||--o{ findings : ""
+  jobs ||--o{ dead_letters : ""
+  documents ||--o| answer_keys : "evals schema"
+  runs ||--o{ scores : "evals schema"
+```
+
+### Schema `pipeline`
+
+| Table | One row per | Important columns and constraints |
+|---|---|---|
+| `documents` | Label version | Unique `(source, source_id, version)`; `sha256`; `storage_uri`. File bytes live outside the database |
+| `document_texts` | Document × parser version | `content`. Cannot be updated, because quote offsets point into it |
+| `runs` | Configuration | Model, effort, prompt hash, schema hash, ruleset, parser, git commit, `max_attempts`, `budget_usd` |
+| `jobs` | Run × document | `state`, `attempt`, lease, `available_at`, `batch_id`. Unique `(run_id, document_id)` |
+| `chunks` | Span sent | `start_char`, `end_char`, `ordinal` |
+| `model_calls` | API response, failures included | Tokens by type, cost, latency, `stop_reason`, `request_id`, raw output. Append-only |
+| `extractions` | Job attempt | `payload` (JSONB), `verdict`, `ruleset_version`. Frozen once accepted |
+| `findings` | Failed rule | `rule`, `severity`, `path`, `message`. Append-only |
+| `dead_letters` | Dead-lettering | See section 6 |
+
+### Schema `evals`
+
+| Table | One row per | Notes |
+|---|---|---|
+| `answer_keys` | Document | `gold`, `split` (dev or test), `stratum`, `xml_sha256` |
+| `scores` | Scoring of a run | Full result JSON and the scorer's git commit |
+
+### Views
+
+| View | Purpose |
+|---|---|
+| `released_extractions` | The only relation consumers should read. `provenance` is `verified` or `human_corrected` |
+| `run_reconciliation` | Total, accepted, dead-lettered, in flight, and cost against budget |
+
+### Enforced by the database
+
+| Rule | How | Error |
+|---|---|---|
+| Accepted jobs have a clean, verified extraction | Deferred constraint trigger | `LP003` |
+| Dead-lettered jobs have a dead letter | Same trigger | `LP003` |
+| Only the current claim holder can finish a job | `owned_job` | `LP001` |
+| Accepted results and evidence cannot be rewritten | Triggers | `LP004` |
+| At most one open dead letter per job | Partial unique index | `23505` |
+| A resolution has a name and a reason | Check constraint | `23514` |
+
+### Roles
+
+| Role | Can | Cannot |
+|---|---|---|
+| `labelproof_worker` | Insert evidence; move jobs through the functions | Read `evals`, update `jobs` directly, resolve dead letters |
+| `labelproof_scorer` | Read `pipeline` and `evals`; insert scores | Change pipeline data |
+| Schema owner | Everything, including resolving dead letters | |
+
+A database superuser or the schema owner can still disable triggers. These controls stop mistakes and buggy code, not a hostile administrator.
+
+## 6. Dead-letter queue
+
+A dead letter is a decision waiting for a person, not an error log. It holds the reason, the attempt, the
+extraction with its findings when there is one, and a `detail` object.
+
+### Reasons and handling
+
+| Reason | Cause | Automatic retry | Usual resolution |
+|---|---|---|---|
+| `fetch_failed` | Download error | Yes | Requeue |
+| `parse_failed` | Unreadable or empty PDF | No | Fix the parser, requeue |
+| `input_too_large` | A single table exceeds the chunk limit | No | Special handling or discard |
+| `rate_limited` | HTTP 429 after SDK retries | Yes | Lower concurrency, requeue |
+| `api_error` | 5xx, timeout, connection | Yes | Requeue |
+| `refusal` | Model declined | No | Review the text; correct by hand |
+| `output_truncated` | `stop_reason: max_tokens` | No | Raise the limit or chunk, requeue |
+| `schema_invalid` | `schema_enforcement_failed`, or fails validation | Yes, once | Check the schema allows "not stated" |
+| `batch_expired` | Batch passed 24 hours | Yes | Requeue |
+| `guardrail_block` | A rule failed | **No** | Review the findings |
+| `attempts_exhausted` | Worker crashed on every attempt | Already retried | Investigate the document |
+| `budget_exceeded` | Run reached its budget | No | Approve budget, requeue |
+
+**Guardrail failures are never retried automatically.** Re-sampling until something passes selects for output that fools the
+checks. It would lower the dead-letter rate while raising the silent error rate.
+
+Retry delay is 30 s, doubling to at most 1 h, plus up to 20% jitter, until `runs.max_attempts`.
+
+### Resolution
+
+| Status | Effect |
+|---|---|
+| `requeued` | One more attempt. A further failure opens a new dead letter, so history is kept |
+| `corrected` | The reviewer's payload is released, labelled `human_corrected` |
+| `discarded` | Not released. Still counted in reconciliation |
+
+A corrected payload is **not** re-verified by the database. The triage command (3.7) must run `verify` on it first.
+
+### Useful queries
+
+```sql
+-- What needs attention, largest group first
+SELECT reason, count(*), min(created_at) AS oldest
+FROM pipeline.dead_letters WHERE status = 'open' GROUP BY reason ORDER BY count(*) DESC;
+
+-- Which rules block most, for one run
+SELECT f.rule, count(DISTINCT e.job_id) AS documents
+FROM pipeline.findings f JOIN pipeline.extractions e ON e.id = f.extraction_id
+JOIN pipeline.jobs j ON j.id = e.job_id
+WHERE j.run_id = 1 AND f.severity = 'block' GROUP BY f.rule ORDER BY documents DESC;
+
+-- Is the run finished, and did anything go missing?
+SELECT * FROM pipeline.run_reconciliation WHERE run_id = 1;
+```
+
+## 7. Failure modes
+
+| Failure | What happens |
+|---|---|
+| Worker dies mid-call | Lease expires and the job is retried. The call's cost is lost from `model_calls` if it died before writing |
+| Worker finishes after losing its lease | Refused, `LP001` |
+| Output cut off but still valid JSON | ENV-01 blocks on the stop reason |
+| Chunker drops text | ENV-03 blocks |
+| Rate limits | SDK retries, then job backoff, then dead letter |
+| A bad prompt blocks everything | Dead-letter rate spikes. The worker should stop a run when over 50% of its first 50 jobs dead-letter (3.4) |
+| A rule is found to be wrong | Fix it, bump the version, run again. Accepted results stay as they were |
+
+## 8. What to watch
+
+Dead-letter rate by reason; findings per rule; accept rate per stratum; p95 latency; cost against budget; oldest
+open dead letter; age of the oldest `waiting` job. A *falling* dead-letter rate after a prompt change needs
+checking as well: it can mean the output got better at passing, not better.

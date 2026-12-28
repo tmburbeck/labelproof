@@ -1,0 +1,50 @@
+{
+  "seed": "labelproof-2026-1",
+  "index_date": "Dec 25, 2026 09:45:16PM EST",
+  "index_labels": 52557,
+  "xml_scanned": 1400,
+  "rejected": {
+    "ingredient limit reached": 424,
+    "ingredients span both splits": 80,
+    "no coded strength, form or NDC": 9,
+    "XML not available": 2
+  },
+  "unfilled": {},
+  "splits": {
+    "test": {
+      "documents": 500,
+      "strata": {
+        "injection/current": 62,
+        "injection/older": 62,
+        "oral_liquid/current": 63,
+        "oral_liquid/older": 63,
+        "oral_solid/current": 63,
+        "oral_solid/older": 63,
+        "other/current": 62,
+        "other/older": 62
+      },
+      "boxed_warning": 144,
+      "repackager": 197,
+      "several_ingredients": 47,
+      "distinct_ingredients": 342
+    },
+    "dev": {
+      "documents": 50,
+      "strata": {
+        "injection/current": 6,
+        "injection/older": 6,
+        "oral_liquid/current": 6,
+        "oral_liquid/older": 6,
+        "oral_solid/current": 7,
+        "oral_solid/older": 7,
+        "other/current": 6,
+        "other/older": 6
+      },
+      "boxed_warning": 17,
+      "repackager": 28,
+      "several_ingredients": 0,
+      "distinct_ingredients": 33
+    }
+  },
+  "shared_ingredients": 0
+}

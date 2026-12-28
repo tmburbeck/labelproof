@@ -1,0 +1,103 @@
+# Bug log
+
+Every defect found while building, how it was found, and the fix. Newest phase last.
+
+**Direction** matters most: an *escape* lets a wrong value through; a *false alarm* blocks a right one; a *benchmark*
+bug makes the score misleading.
+
+## Phase 0, 2026-12-28
+
+| # | Bug | Direction | Found by |
+|---|---|---|---|
+| 1 | `mg/kg/day` read as `mg/kg` | Escape | Trying sample phrases |
+| 2 | Only the first route kept in the answer key | Benchmark | Real label: digoxin |
+| 3 | Highlights text placed inside each section | Benchmark | Real label: sertraline |
+| 4 | Boxed warnings missed on older labels | Escape | Real label: diclofenac |
+| 5 | Strength with a bracketed equivalent not recognised | False alarm | Real label: digoxin |
+| 6 | Dropped denominator accepted | Escape | Fault injection |
+| 7 | NDC printed against the next word was blocked | False alarm | Fault injection |
+| 8 | Only one route per product in the schema | Benchmark | Fault injection |
+| 9 | `BRAND- generic` titles blocked | False alarm | Unit test |
+| 10 | Lease fencing had no test for a reused worker name | Test gap | Breaking the code on purpose |
+| 11 | A locking fault made the test suite hang | Test gap | Breaking the code on purpose |
+| 12 | Leak check relied on headings that wrap across lines | Benchmark | Official PDFs |
+
+### 1. `mg/kg/day` read as `mg/kg`
+**Cause:** the quantity pattern allowed one denominator. **Effect:** a daily dose and a per-dose amount compared as equal.
+**Fix:** compound denominators, compared part by part. **Test:** `test_equivalent_quantities`, `UNIT-03` cases.
+
+### 2. Only the first route kept in the answer key
+**Cause:** `find` where `iterfind` was needed. **Effect:** digoxin injection had one route in the key; the XML lists three. A
+correct answer would have been marked wrong. **Fix:** collect all routes. **Test:** `test_answer_key`.
+
+### 3. Highlights text placed inside each section
+**Cause:** SPL nests the Highlights summary inside the section it summarises. **Effect:** contraindications looked longer than they are
+(667 characters against 456 on sertraline), so a complete extraction appeared truncated. **Fix:** print Highlights at the top, as the label
+does. **Test:** `test_text_excludes_the_answer_key`.
+
+### 4. Boxed warnings missed on older labels
+**Cause:** the rule searched for the phrase "boxed warning"; older labels show only `WARNING: SUBJECT IN CAPITALS`. **Effect:** a missing
+boxed warning would have passed. **Fix:** match that heading as well. No false matches on the 8 labels without a box.
+**Test:** `test_boxed_warning_found_without_the_phrase`. **Still open:** see metformin below.
+
+### 5. Strength with a bracketed equivalent not recognised
+**Cause:** the label prints `250 mcg [0.25 mg] per 1 mL`; the pattern expected the denominator straight after the unit. **Effect:** a correct
+strength would have been blocked. **Fix:** allow one bracketed equivalent, and `in N mL`. **Test:** `test_find_quantities`.
+
+### 6. Dropped denominator accepted
+**Cause:** introduced by fix 5. `500 mcg in 2 mL` was allowed to mean a plain 500 mcg, which is right for a dose and wrong for a strength.
+**Effect:** a concentration could be released as an absolute amount. **Fix:** the looser reading applies to doses only.
+**Test:** `test_diluted_strength_needs_its_denominator`. **Lesson:** run fault injection after every loosening, now a rule in `.claude/rules/`.
+
+### 7. NDC printed against the next word was blocked
+**Cause:** a letter touching a digit counted as cutting a word, and the metformin source has no space after the NDC. **Fix:** only digit-digit
+and letter-letter joins count as cuts. **Test:** `test_letter_digit_boundary_is_clean`.
+
+### 8. Only one route per product in the schema
+**Cause:** `route` was a single value. **Effect:** a complete answer could not be expressed for multi-route products. **Fix:** `routes` is a list.
+
+### 9. `BRAND- generic` titles blocked
+**Cause:** rejoining words split across lines also joined `ACMEDIG- digoxin` into one word. That is DailyMed's usual title style, so many correct
+labels would have been dead-lettered. **Fix:** compare words both joined and split. **Test:** `test_value_support_handles_hyphens`.
+
+### 10 and 11. Gaps in the schema tests
+Eleven deliberate breakages were made to check the tests can fail. Removing the attempt check **survived**: the fencing test used two worker
+names, so the name check hid it. **Fix:** `test_stale_attempt_is_refused_even_for_the_same_worker`. Removing `SKIP LOCKED` hung until the
+60-second limit; **fix:** a 2-second lock timeout. All 11 breakages are now caught.
+
+### 12. Leak check relied on headings that wrap across lines
+**Cause:** in PDF text, `Basis of Strength` can split over two lines. **Effect:** none yet, since another marker caught every PDF tried, but two
+labels had very little margin. A miss would put the answer key in the model's input. **Fix:** also look for `UNII:` codes, present in every
+ingredient table. **Test:** `test_leaked_key_is_rejected`.
+
+## Phase 1, 2026-12-28
+
+| # | Bug | Direction | Found by |
+|---|---|---|---|
+| 13 | DailyMed answers `None` with status 200 when a label has no XML; the download stopped | Neither | Sampling run |
+| 14 | A heading straight after a page break was not recognised | Escape | Dev PDFs |
+| 15 | Contraindications coverage measured against the wrong copy of the text | False alarm | Dev PDFs |
+| 16 | Percent strengths never matched the key | Benchmark | Dev PDFs |
+| 17 | `100,000 USP Nystatin Units` and `50 mg PE per mL` not parsed | False alarm | Dev PDFs |
+| 18 | Three faults in the fault injector itself | Benchmark | Dev PDFs |
+
+**13.** Fix: treat it as "not available" and remember it. Test: `test_download_is_atomic_and_remembers_missing`.
+**14.** `pdftotext` puts a form feed before the first line of a page, and the patterns allowed only spaces. A missing section at the top of a
+page went unnoticed. Test: `test_heading_after_a_page_break`.
+**15.** The same sentence is often in Highlights too, and the first copy was counted, giving 0% coverage for complete answers. Fix: search inside the
+section. Test: `test_coverage_is_measured_inside_the_section`.
+**16.** Creams print `5%`; the key says `50 mg/g`. Fix: equal by definition, in scoring only. Test: `test_percent_equivalence_is_for_scoring_only`.
+**17.** Test: `test_unit_wording_from_real_labels`.
+**18.** It crashed on phone numbers shaped like NDCs and when naming blocked PDF cases, and it counted two harmless changes as escapes: 10 → 100 where
+the quote also lists 100, and a "cut" quote that exists elsewhere across a line break. Both looked like rule failures until traced.
+
+## Open
+
+| Issue | Direction | Plan |
+|---|---|---|
+| Correctly quoted wrong fact passes every rule | Escape | 4.1, 4.4 |
+| Omitted product passes | Escape | 4.2 |
+| Boxed warning with nothing in the text marking it: 23 of 144 boxed test labels | Escape | Phase 2 |
+| Contraindications heading not found: 14 of 473 test labels | Escape | Phase 2 |
+| 85 of 550 PDFs, all made 2016 to 2021, have stray spaces inside words and numbers under `pdftotext`: `10 0 0 mg` for 1000 mg. In the 7 dev cases no dose or strength in the kept text was split. `pdfplumber` read one such table correctly | Both | 2.2 |
+| The stand-in for a perfect answer shows 13% silent omission on dev PDFs, against a 2% gate. Cause not traced: either it cannot quote some boxed warnings and contraindications, or the gate cannot be met on this text | Benchmark | Before 3.1 |

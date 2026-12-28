@@ -1,0 +1,11 @@
+---
+paths:
+  - "src/labelproof/guardrails.py"
+  - "src/labelproof/citations.py"
+  - "src/labelproof/units.py"
+  - "src/labelproof/ndc.py"
+---
+- No model calls, network, clock or randomness in these files. Same input, same report.
+- A rule change needs all three: the row in `docs/architecture/GUARDRAILS-SPEC.md`, a bumped `RULESET_VERSION`, and a test that fails without the change.
+- Never loosen a BLOCK rule to raise the accept rate without running `evals/fault_injection.py` before and after.
+- Text normalisation must not alter digits, decimal points or units. Do not use Unicode NFKC.

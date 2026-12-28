@@ -1,6 +1,6 @@
 # Guardrails and scoring specification
 
-Ruleset 1.3.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/scoring.py`.
+Ruleset 1.4.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/scoring.py`.
 
 ## What this layer proves
 
@@ -48,6 +48,7 @@ Offsets are computed by code, never taken from the model.
 | NUM-01 | block | Not a positive number. `1,000`, `.5` and `2-1/2` parse; `1,00` and `1e3` do not |
 | NUM-02 | block | The number, with a unit, is not in the quote |
 | NUM-03 | block | A dose range runs high to low |
+| NUM-04 | block | A "dose" is a body weight (`40 kg`) or a kidney test result (`creatinine clearance 70 mL/min`) |
 
 ### Units
 | Rule | Severity | Fails when |
@@ -144,7 +145,7 @@ starting positions, to be confirmed after the dev run and **before** the test sp
 
 ## 5. Measured results
 
-Fault injection, 2026-12-28, ruleset 1.2.0 (1.3.0 only adds ENV-04, which needs a split label), on `pdfplumber` text of 550 official DailyMed PDFs. Each fault corrupts one thing in an otherwise
+Fault injection, 2026-12-28, ruleset 1.2.0 (1.3.0 only adds ENV-04, which needs a split label; 1.4.0 only adds NUM-04, and these records have no doses), on `pdfplumber` text of 550 official DailyMed PDFs. Each fault corrupts one thing in an otherwise
 correct record. Cells show caught / applied. No model was involved.
 
 | Fault | Dev, 50 labels | Test, 500 labels | Main rule |

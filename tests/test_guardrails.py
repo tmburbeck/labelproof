@@ -68,6 +68,25 @@ def test_each_rule_blocks(rule, edit, good, text):
     assert verify(x, text).verdict is Verdict.DEAD_LETTER
 
 
+@pytest.mark.parametrize("line,low,unit,per_unit,blocked", [
+    ("If creatinine clearance is 70 mL/min or less, give less.", "70", "mL", "minute", True),
+    ("If CrCl is 30 to 50 mL/min, give less.", "30", "mL", "minute", True),
+    ("For eGFR below\n45 mL/min/1.73 m2, stop.", "45", "mL", "minute", True),
+    ("Adults who weigh over 40 kg may start.", "40", "kg", None, True),
+    ("Infuse at 2 mL/min for an hour.", "2", "mL", "minute", False),
+    ("If creatinine clearance is low, give 10 mL once.", "10", "mL", None, False),
+    ("If creatinine clearance is 70 mL/min, give 5 mg/kg.", "5", "mg", "kg", False),
+])
+def test_a_kidney_test_or_body_weight_is_not_a_dose(line, low, unit, per_unit, blocked, good, text):
+    good["doses"] = [{"quote": line, "low": low, "high": None, "unit": unit, "per_unit": per_unit}]
+    assert rules(good, text + "\n" + line) == ({"NUM-04"} if blocked else set())
+
+
+def test_the_kidney_word_may_stand_before_the_quote(good, text):
+    good["doses"] = [{"quote": "70 mL/min or less", "low": "70", "high": None, "unit": "mL", "per_unit": "minute"}]
+    assert rules(good, text + "\nCreatinine clearance of 70 mL/min or less") == {"NUM-04"}
+
+
 @pytest.mark.parametrize("raw", ["", "{", "null", "[]", "{}", '{"labeler":'])
 def test_bad_output_never_raises(raw, text):
     assert "ENV-02" in rules(raw, text)

@@ -17,7 +17,7 @@ _TIME = ["minute", "hour", "day", "week", "dose"]
 UNITS = {
     ("Ingredient", "unit"): _STRENGTH,
     ("Ingredient", "per_unit"): ["mL", "L", "mg", "g", *_TIME],
-    ("Dose", "unit"): [*_STRENGTH, "mL", "L"],
+    ("Dose", "unit"): [*(u for u in _STRENGTH if u != "kg"), "mL", "L"],  # kg is a body weight
     ("Dose", "per_unit"): [*_TIME, *(b + t for b in ("kg", "m2") for t in ("", *("/" + t for t in _TIME)))],
 }
 

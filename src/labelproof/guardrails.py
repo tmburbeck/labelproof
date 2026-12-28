@@ -28,7 +28,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.3.0"
+RULESET_VERSION = "1.4.0"
 
 
 class Severity(StrEnum):
@@ -78,6 +78,10 @@ _NEXT_HEADING = re.compile(
     r"|CLINICAL PHARMACOLOGY)[ \t]*:?[ \t]*$", re.MULTILINE)
 # Older labels never say "boxed warning"; the box is only a "WARNING: SUBJECT IN CAPITALS" line.
 _BOXED = re.compile(r"(?i:boxed warning)|^[ \t\f]*WARNINGS?:[ \t]*[A-Z][A-Z ,/()-]{7,}$", re.MULTILINE)
+
+# "Creatinine clearance 70 mL/min" is a fact about the patient's kidneys, not an amount of drug.
+_KIDNEY = re.compile(r"clearance|\bcr\.?cl|\bcl\s?cr|gfr\b", re.IGNORECASE)
+KIDNEY_WORD_WITHIN = 60  # characters before the number
 
 CI_BLOCK_BELOW = Decimal("0.50")
 CI_WARN_BELOW = Decimal("0.80")
@@ -159,6 +163,24 @@ class _Checker:
             self.add("UNIT-03", path, f"claimed {claim}, but the quote says {seen}: denominator differs")
         self.notation(path, quote)
         return v
+
+    def measures_patient(self, path: str, value: str, unit: str, at: Match) -> None:
+        """A body weight or a kidney test result given as a dose. The number and unit are real, the meaning is not."""
+        try:
+            v, u = parse_number(value), lookup(unit)
+        except UnitError:
+            return
+        if u.canonical == "kg":
+            self.add("NUM-04", path, f"{value} {unit} is a body weight, not a dose")
+            return
+        if u.dimension != "volume":
+            return
+        begin = max(0, at.start - KIDNEY_WORD_WITHIN)
+        before = self.src.text[begin:at.end]
+        same = [m for m in find_quantities(before)
+                if begin + m.end > at.start and m.quantity.value == v and lookup(m.quantity.unit) == u]
+        if same and all(m.quantity.per_unit and _KIDNEY.search(before[max(0, m.start - KIDNEY_WORD_WITHIN):m.start]) for m in same):
+            self.add("NUM-04", path, f"{value} {unit} is a kidney test result, not a dose")
 
     def notation(self, path: str, quote: str) -> None:
         """Error-prone notation in the source, and inconsistent stated equivalences."""
@@ -281,7 +303,9 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
 
     for i, d in enumerate(x.doses):
         path = f"doses[{i}]"
-        c.quote(path, d.quote)
+        at = c.quote(path, d.quote)
+        for n in {d.low, d.high} - {None} if at else ():
+            c.measures_patient(path, n, d.unit, at)
         per_value = "1" if d.per_unit else None
         low = c.quantity(path, d.low, d.unit, per_value, d.per_unit, d.quote, is_dose=True)
         if d.high is not None:

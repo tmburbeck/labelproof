@@ -24,6 +24,7 @@ from pathlib import Path
 
 from lxml import etree
 
+from .boxes import drawn_boxes
 from .spl import LEAK_MARKERS, NS, answer_key, parse
 
 BASE = "https://dailymed.nlm.nih.gov/dailymed"
@@ -290,10 +291,9 @@ def build(work: Path, manifests: Path, out_root: Path) -> None:
                 "doc_id": row["doc_id"], "version": row["version"], "stratum": row["stratum"],
                 "source_sha256": row["pdf_sha256"], "xml_sha256": row["xml_sha256"],
                 "gold": answer_key(parse(xml)), "text": remove_product_data(pdf_text(pdf)),
-                "text_source": "pdftotext"}, ensure_ascii=False)
+                "drawn_boxes": [b["text"] for b in drawn_boxes(pdf)], "text_source": "pdftotext"}, ensure_ascii=False)
 
-        with ThreadPoolExecutor(4) as pool:
-            lines = list(pool.map(one, rows))
+        lines = [one(r) for r in rows]  # one at a time: the PDF library is not thread-safe
         save(out_root / split / "cases.jsonl" if split == "test" else out_root / "dev" / "pdf-cases.jsonl",
              ("\n".join(lines) + "\n").encode())
         print(f"{split}: {len(lines)} cases")

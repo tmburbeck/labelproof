@@ -330,6 +330,7 @@ dependencies = [
     { name = "lxml" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
+    { name = "pypdfium2" },
 ]
 
 [package.optional-dependencies]
@@ -349,6 +350,7 @@ requires-dist = [
     { name = "pdfplumber", marker = "extra == 'parsers'", specifier = "==0.11.11" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.9" },
+    { name = "pypdfium2", specifier = ">=5" },
 ]
 provides-extras = ["parsers"]
 

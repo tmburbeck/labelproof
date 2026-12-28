@@ -29,8 +29,9 @@ def load(conn: psycopg.Connection, cases: Path, split: str) -> int:
                 if same[0] != c["source_sha256"]:
                     raise ValueError(f"{c['doc_id']} version {c['version']} is already loaded with different content")
                 continue
-            conn.execute("INSERT INTO pipeline.document_texts (document_id, parser, parser_version, content) VALUES (%s, %s, '1', %s)",
-                         (row[0], c["text_source"], c["text"]))
+            conn.execute("INSERT INTO pipeline.document_texts (document_id, parser, parser_version, content, drawn_boxes) "
+                         "VALUES (%s, %s, '1', %s, %s)",
+                         (row[0], c["text_source"], c["text"], c.get("drawn_boxes") or []))
             conn.execute("INSERT INTO evals.answer_keys (document_id, split, stratum, gold, xml_sha256) VALUES (%s, %s, %s, %s, %s)",
                          (row[0], split, c["stratum"], json.dumps(c["gold"]), c["xml_sha256"]))
             added += 1

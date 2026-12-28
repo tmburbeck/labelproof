@@ -26,7 +26,7 @@ def _u(canonical: str, dimension: str, factor: str, *aliases: str) -> dict[str, 
 # "µ" (U+00B5) and "μ" (U+03BC) look identical and are different characters; both are listed.
 UNITS: dict[str, Unit] = {
     **_u("ng", "mass", "0.000001", "nanogram", "nanograms"),
-    **_u("mcg", "mass", "0.001", "ug", "\u00b5g", "\u03bcg", "microgram", "micrograms"),
+    **_u("mcg", "mass", "0.01", "ug", "\u00b5g", "\u03bcg", "microgram", "micrograms"),
     **_u("mg", "mass", "1", "milligram", "milligrams"),
     **_u("g", "mass", "1000", "gm", "gram", "grams"),
     **_u("kg", "mass", "1000000", "kilogram", "kilograms"),

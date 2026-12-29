@@ -177,6 +177,27 @@ strength is not in the text in a comparable form, such as nitrogen gas. On the t
 model fails. Rules were changed after looking at dev labels only; for the test split, only totals were viewed.
 UNIT-03 in ruleset 1.5.0 took four tries, and the test totals were seen after each, so for that rule the test split is no longer untouched.
 
+### First real model run
+
+Run `dev-v6-50`, finished 2026-12-29: Qwen3.5 4B, prompt v6, ruleset 1.6.0, all 50 development labels.
+
+| Measure | Result | Gate |
+|---|---|---|
+| Silent wrong | 0 of 8 accepted; **upper 95% bound 32.4%** | 1%: not met |
+| Silent omission | 0 of 8 | 2% |
+| Accept rate | **16%** | 80%: not met |
+| No output | 4 of 50 (3 too long, 1 timeout) | 0: not met |
+| F1: strength / NDC / boxed warning | 0.715 / 0.879 / 0.812 | 0.98 / 0.97 / 0.99: not met |
+| F1: labeler / dosage form / route | 0.938 / 0.947 / 0.971 | none |
+| Contraindications recall | 81.5% | none |
+| Time per label, median / 95th percentile | 407 s / 1,409 s | none |
+
+These labels were used for development, so this is not a benchmark result.
+
+**Blocks were mostly right.** Of 42 dead letters, 30 had an error the scorer sees. The other 12 were read by hand, by the author of the rules: 8 had
+a wrong dose, which the scorer cannot see, such as `3 mg` taken from "three times a day". **4 were false alarms:** a full stop added to a quote, "None." where
+the section says "None (4)", an NDC split across two table columns, and "dermatologic use" not accepted as topical.
+
 ## 6. Known gaps
 
 | Gap | Seen on | Plan |

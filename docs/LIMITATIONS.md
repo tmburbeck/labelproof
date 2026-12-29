@@ -5,8 +5,8 @@ Limits that depend on a run not yet done are marked *planned*.
 
 ## The benchmark is a sample (*planned*)
 
-A free model on an ordinary computer takes about 7 minutes per label, so 500 labels would take about 60 hours. The benchmark therefore
-scores **150 of the 500 test labels**, about 18 hours. The larger model runs on the first 50 of those 150.
+A free model on an ordinary computer takes about 9 minutes per label on average, so 500 labels would take about 78 hours. The benchmark therefore
+scores **150 of the 500 test labels**, about 23 hours. The larger model runs on the first 50 of those 150.
 
 **How the 150 are chosen.** Sort the test labels by the SHA-256 of `labelproof-5.1:` followed by the label's `doc_id`, and take the first
 150. This was fixed on 2026-12-28, before any model had run on a test label, so nobody can pick easy ones. The size does not change
@@ -17,13 +17,14 @@ even if it finds no errors:
 
 | Accepted labels, none wrong | What that supports (95% interval) |
 |---|---|
+| 24 (16% of the 150 accepted, the rate on the 50 development labels) | Under 13.8% |
 | 75 (half of the 150 accepted) | Under 4.9% |
 | 120 (80% of the 150 accepted) | Under 3.1% |
 | 150 | Under 2.5% |
 | 381 | Under 1%, the target |
 
-So **the 1% gate will be reported as not met**, and the limit will not be loosened to make it pass. Running all 500 would probably not be enough either: at the 50% accept
-rate seen so far, on only 10 labels, it gives about 250 accepted and supports "under 1.5%".
+So **the 1% gate will be reported as not met**, and the limit will not be loosened to make it pass. Running all 500 would not be enough either: at the 16% accept
+rate seen so far it gives about 80 accepted and supports "under 4.6%". Raising the accept rate matters more than adding labels.
 
 ## The stress test does not run a model on 2,000 documents (*planned*)
 

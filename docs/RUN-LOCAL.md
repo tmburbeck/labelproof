@@ -41,7 +41,7 @@ In a second window, set `LABELPROOF_DSN` again, then:
 uv run labelproof run dev-4b --split dev --limit 5
 ```
 
-Allow about 7 minutes per label. Avoid heavy work on the computer meanwhile: it can halve the speed.
+Allow about 7 minutes for a typical label and 9 on average. Avoid heavy work on the computer meanwhile: it can halve the speed.
 
 **To stop, press Ctrl+C. To continue, run the same command.** Finished labels are never repeated. After a crash or power cut, the label that was
 being read waits until its lease ends, 35 minutes by default.

@@ -157,6 +157,14 @@ document rates use Wilson intervals.
 - The labeler matches when one name's significant words contain the other's.
 - A percentage matches its definition: 1% is 10 mg/g by weight or 10 mg/mL by volume. Scoring only; the guardrails still need the unit as printed.
 - The boxed warning is scored as present or absent.
+- **What a vial or packet holds.** Labels of powders and granules print the total, `1 gram per vial`; the key often gives the concentration after
+  mixing, `330 mg/mL`. The total counts as correct only when the label proves both of these:
+  1. **The container holds that amount:** `1 gram per vial`, `vial containing 1 gram`. A 1 gram *dose* proves nothing.
+  2. **It fits the key.** The key gives the same amount (`150 mg/5 mL`, `5 g/5 g`), or the label's mixing table multiplies up to it within 2%, for the same
+     vial size: 330 mg/mL × 3 mL = 990 mg.
+
+  Liquids are excluded: `10 mg` for 10 mg/mL stays an error, even if the vial does hold 10 mg. Decided with the project owner on 2026-12-29, before any
+  test label was scored by a model run.
 
 ### Gates (`evals/gates.json`)
 
@@ -260,11 +268,11 @@ same stored answers:
 | Accepted in full | 19 of 50 (38%) | 22 of 50 (44%) |
 | Accepted **without doses** | 14 of 50 (28%) | 9 of 50 (18%) |
 | Held back | 17 of 50 (34%) | 19 of 50 (38%) |
-| Released with a value the scorer calls wrong | 3 of 33 | 0 of 31 |
+| Released with a value the scorer calls wrong | 0 of 33; 95% interval 0% to 10.4% | 0 of 31 |
 | Released with a scored omission | 3 of 33 | 4 of 31 |
 
-The 3 wrong values are Lokelma, above, and two vials: the model copied `1 gram` and `150 mg` from the label, and the key gives the
-concentration after mixing. All three are differences in notation, by the author's reading; the score still counts them.
+Three of the fresh labels, Lokelma and two vials of powder, counted as wrong until the scorer learned what a vial holds (section 4). The rule
+was written after seeing them, so the zero is partly by design; the next draw is the test.
 These 50 labels have now been used for development, so the next fair check needs a new draw.
 
 ## 6. Known gaps

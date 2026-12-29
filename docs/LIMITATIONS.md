@@ -36,7 +36,7 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 ## What is not measured
 
 - **Doses.** The official data has no answers for them. They are checked against the text by rules, but not scored. A dose list holds at most 10 doses,
-  and nothing checks that it is complete.
+  and nothing checks that it is complete. In one test run a ceftriaxone record was released in full without the adult limit of 4 grams a day.
 - **Some released records have no doses at all.** On 50 fresh labels, 12 were released that way against 19 in full. Each one says
   "DOSES MISSING" inside the record. They are never counted in the accept rate.
 - **How common each kind of label is.** The labels are balanced by dosage form and label format, not drawn in proportion to the market.
@@ -46,6 +46,8 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 ## What the checks miss
 
 - **A real quote attached to the wrong fact.** In fault injection, 285 of 390 were caught.
+- **The wrong company.** Nothing checks that the company named is the one responsible for the label. In one test run a record named the
+  manufacturer instead of the repackager, and was released.
 - **One strength left out,** when every product code is there. 0 of 86 were caught. A whole product left out, code included, was caught 62 times of 63.
 - **Correct records are also blocked.** 89 of 500 perfect test records went to a person, mostly because the strength is not in the text
   in a comparable form.

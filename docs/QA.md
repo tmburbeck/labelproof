@@ -124,6 +124,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 - QA-4.3: `test_a_dropped_table_row_is_blocked_for_a_product_and_warned_for_a_package_size` and `test_a_code_paired_with_another_rows_strength_is_blocked`.
 - QA-4.4: 3 of 3 planted errors found among 50, and one real error (bug 53). [Who reviewed and how](architecture/GUARDRAILS-SPEC.md#review-of-released-records-by-eye).
 - 4.5: run `fresh-v7`, 50 unseen labels, 0 unfinished, $0: [GUARDRAILS-SPEC](architecture/GUARDRAILS-SPEC.md#second-model-run-labels-nobody-had-tuned-on).
+- 4.5, repeated under frozen rules: run `fresh2-v7`, 50 more unseen labels, 0 unfinished, $0. 15 accepted in full: [GUARDRAILS-SPEC](architecture/GUARDRAILS-SPEC.md#third-model-run-a-second-set-of-unseen-labels-rules-frozen).
 
 ## Phase 5: Benchmark
 

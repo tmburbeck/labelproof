@@ -5,7 +5,7 @@ Ways to improve quality that are outside the current plan. Nothing here is neede
 
 ## What we have tried so far
 
-The same 10 development labels, except the last two rows, so every figure is rough.
+The same 10 development labels, except the last three rows, so every figure is rough.
 
 | Setup | Accepted | Strength F1 | Median time per label |
 |---|---|---|---|
@@ -15,6 +15,7 @@ The same 10 development labels, except the last two rows, so every figure is rou
 | Qwen3.5 4B, prompt v5 | 5 | 0.89 | 7 min |
 | Qwen3.5 4B, prompt v6, **all 50 labels** | 8 of 50 | 0.72 | 7 min (mean 9) |
 | Qwen3.5 4B, prompt v7, **50 fresh labels** | 20 of 50 | 0.75 | 2 min |
+| Qwen3.5 4B, prompt v7, **50 more unseen labels, rules 1.12.0** | 15 of 50, plus 13 without doses | 0.67 | 2 min |
 
 Prompts were tuned on those 10 labels, and they flattered the model: v6 accepted 4 of the 10 and only 4 of the other 40.
 

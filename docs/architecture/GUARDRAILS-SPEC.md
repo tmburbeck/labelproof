@@ -282,6 +282,43 @@ Three of the fresh labels, Lokelma and two vials of powder, counted as wrong unt
 was written after seeing them, so the zero is partly by design; the next draw is the test.
 These 50 labels have now been used for development, so the next fair check needs a new draw.
 
+### Third model run: a second set of unseen labels, rules frozen
+
+Run `fresh2-v7`, finished 2026-12-29: Qwen3.5 4B, prompt v7, ruleset 1.12.0, frozen before the run. 50 new development-side labels that share no
+active ingredient with any earlier set (`manifests/fresh-2.jsonl`). Nothing was changed between the run and this table.
+
+| Measure | Result | Gate |
+|---|---|---|
+| Accepted in full | **15 of 50 (30%)** | 80%: not met |
+| Accepted **without doses** | 13 of 50 (26%) | none |
+| Held back | 22 of 50 (44%), 2 of them cut off for length | none |
+| **Silent wrong, as scored** | **7 of 28 (25%); 95% interval 12.7% to 43.4%** | 1%: not met |
+| Silent omission, as scored | 4 of 28 (14%) | 2%: not met |
+| F1: strength / NDC / boxed warning | 0.667 / 0.905 / 1.000 | 0.98 / 0.97 / 0.99 |
+| Contraindications recall | 92.3% | none |
+| Time per label, median / 95th percentile | 118 s / 443 s | none |
+
+**The 7 scored wrong, read against the label text by the author of the rules. Each record says what its label says:**
+
+| Label | Record | Key | Why they differ |
+|---|---|---|---|
+| Clemastine syrup (2 labels) | clemastine 0.5 mg/5 mL | 0.67 mg/5 mL | The label prints both: 0.5 mg of the base, as 0.67 mg of the fumarate salt |
+| Bromfenac drops | bromfenac sodium sesquihydrate 0.0805% | 0.7 mg/mL | The same, the other way round. The label's headline strength is 0.07%, so the record is right but less useful |
+| Nipent | 10 mg per vial | 2 mg/mL | Powder in the vial, against the liquid after mixing |
+| Fluocinonide ointment | 0.5 mg/g | 0.05 mg/g | **The key is wrong by a factor of ten.** The label says 0.05%, which is 0.5 mg/g |
+| Acetic acid ear drops | 2% | 20.65 mg/mL | Percent by weight, against weight per volume |
+| Atelvia | 35 mg | 30.1 mg + 4.9 mg | The key splits one 35 mg tablet into two forms of the ingredient |
+
+Read this way, 0 of 28 released a wrong scored value; 95% interval 0% to 12.1%. That figure is a judgement by one reader who is not independent, so
+**the scored 7 of 28 stays the reported result.** Neither figure covers doses, and neither supports the 1% target.
+
+The 4 omissions with no wrong value: "topical" for an eye drop (a real loss), "intranasal" where the key says nasal, "oral solution" where the
+label prints both that and syrup, and a contraindications list that lacks only the cross-references.
+
+**What it means.** The accept rate on unseen labels is 30% to 40%, not the 48% seen on tuning labels: 35 of 100 over both fresh draws. The scorer compares notation too
+literally, so on the benchmark its silent wrong rate will overstate real errors. Any scorer change must be made on these development labels and
+fixed before the benchmark starts.
+
 ### Review of released records by eye
 
 2026-12-29: 50 of the 64 released development records, drawn at random, 3 of them damaged in ways that pass every rule. The reviewer wrote down the findings

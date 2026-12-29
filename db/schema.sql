@@ -83,10 +83,10 @@ CREATE TABLE pipeline.chunks (
   job_id           bigint NOT NULL REFERENCES pipeline.jobs,
   document_text_id bigint NOT NULL REFERENCES pipeline.document_texts,
   ordinal          int NOT NULL CHECK (ordinal >= 0),
-  start_char       int NOT NULL CHECK (start_char >= 0),
-  end_char         int NOT NULL,
+  question         text NOT NULL CHECK (question IN ('products', 'warnings', 'doses')),
+  spans            int4multirange NOT NULL,           -- the characters of the text that were sent
   UNIQUE (job_id, ordinal),
-  CHECK (end_char > start_char)
+  CHECK (NOT isempty(spans) AND lower(spans) >= 0)
 );
 
 -- Append-only: one row per API response, including failures. Cost and latency come from here.

@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from labelproof.guardrails import Severity, Verdict, verify
+from labelproof.guardrails import Severity, Verdict, uncovered, verify
 
 
 def rules(x, text, severity=Severity.BLOCK, **kw):
@@ -70,6 +70,7 @@ def test_each_rule_blocks(rule, edit, good, text):
 
 def test_a_denominator_may_come_first_and_cannot_be_dropped(good, text):
     line = "Each 5 mL contains digoxin 7 mcg as the base."
+    text = text.replace("50 mcg/mL.", "50 mcg/mL and 7 mcg/5 mL.")
     ing(good).update(quote=line, value="7", per_value="5", per_unit="mL")
     assert not rules(good, text + "\n" + line)
     ing(good)["quote"] = "digoxin 7 mcg as the base."  # the label around the quote still says "Each 5 mL"
@@ -95,7 +96,7 @@ def test_capitals_in_a_name_only_warn_but_stay_exact_elsewhere(good, text):
 
 
 def test_a_bare_quote_with_two_meanings_cannot_support_a_strength_without_its_denominator(good, text):
-    text += "\nEach mL contains digoxin 7 mcg. Inject 7 mcg once."
+    text = text.replace("50 mcg/mL.", "50 mcg/mL and 7 mcg/mL.") + "\nEach mL contains digoxin 7 mcg. Inject 7 mcg once."
     ing(good).update(quote="7 mcg", value="7", per_value=None, per_unit=None)
     assert rules(good, text) == {"UNIT-03"}
     ing(good).update(per_unit="mL")
@@ -133,8 +134,10 @@ def test_incomplete_stop_reason_blocks_even_valid_json(reason, good, text):
 
 def test_unsent_chunk_blocks(good, text):
     n = len(text)
-    assert not rules(good, text, chunk_spans=[(0, 200), (150, n)])
-    assert "ENV-03" in rules(good, text, chunk_spans=[(0, 200), (260, n)])
+    assert uncovered(text, [(0, 200), (150, n)]) == 0
+    left = uncovered(text, [(0, 200), (260, n)])
+    assert left > 0 and "ENV-03" in rules(good, text, unsent=left)
+    assert uncovered(text, [(0, 200), (260, n)], needed=[(50, 180), (300, n)]) == 0
 
 
 def test_diluted_strength_needs_its_denominator(good, text):
@@ -193,3 +196,56 @@ def test_drawn_box_must_be_reported(good, text):
     plain = text.replace("WARNING: RISK OF TOXICITY", "Risk of toxicity").replace("complete boxed warning", "details")
     assert "COV-01" not in rules(good, plain)
     assert "COV-01" in rules(good, plain, drawn_boxes=["Risk of toxicity"])
+
+
+def test_the_weight_of_the_salt_is_not_the_strength(good, text):
+    line = "Each tablet contains 7.5 mg of digoxin citrate (equivalent to 6 mg of digoxin)."
+    ing(good).update(quote="7.5 mg of digoxin citrate", value="7.5", unit="mg", per_value=None, per_unit=None)
+    assert "STR-01" in rules(good, text + "\n" + line)
+    ing(good).update(quote="6 mg of digoxin", value="6")
+    assert "STR-01" not in rules(good, text + "\n" + line)
+
+
+@pytest.mark.parametrize("value,unit,blocked", [("62.5", "mcg", False), ("0.125", "mg", False), ("7", "mg", True), ("300", "mcg", True)])
+def test_a_strength_must_stand_where_the_label_lists_its_strengths(value, unit, blocked, good, text):
+    ing(good).update(quote=f"{value} {unit} was studied", value=value, unit=unit, per_value=None, per_unit=None)
+    assert ("STR-02" in rules(good, f"{text}\n{value} {unit} was studied")) is blocked
+
+
+def test_tube_sizes_are_not_strengths_and_percent_is_compared(good, text):
+    ing(good).update(quote="0.5 mg/g", value="0.5", unit="mg", per_value="1", per_unit="g")
+    plain = text.replace("Digoxin oral solution: 50 mcg/mL. Tablets: 62.5 mcg, 125 mcg and 2.5 mg.", "Digoxin oral solution: {}") + "\nIt has 0.5 mg/g."
+    assert "STR-02" not in rules(good, plain.format("30 g tube."))
+    assert "STR-02" not in rules(good, plain.format("0.05%, 30 g tube."))
+    assert "STR-02" in rules(good, plain.format("0.1%, 30 g tube."))
+
+
+@pytest.mark.parametrize("line,low,ok", [
+    ("Take 40 mg daily.", "40", True), ("Take 40 mg once daily.", "40", True), ("Take 5 mg to 60 mg per day.", "5", True),
+    ("Take 75 mg of digoxin a day.", "75", True), ("The 9 mg total daily dose", "9", True),
+    ("Take 40 mg twice daily.", "40", False), ("Take 75 mg of digoxin three times a day.", "75", False), ("Take 40 mg.", "40", False),
+    ("Take 40 mg daily every other week.", "40", False)])
+def test_a_daily_amount_may_be_printed_in_words(line, low, ok, good, text):
+    good["doses"] = [{"low": low, "high": None, "unit": "mg", "per_unit": "day", "quote": line}]
+    assert rules(good, text + "\n" + line) == (set() if ok else {"UNIT-03"})
+
+
+def test_cross_references_do_not_count_as_missing_contraindications(good, text):
+    more = text.replace("Ventricular fibrillation.", "Ventricular fibrillation [see Warnings and Precautions (5.7, 5.9), Adverse Reactions (6.1)].")
+    good["contraindications"][0]["quote"] = "Ventricular fibrillation"
+    assert "COV-02" not in {f.rule for f in verify(good, more).findings}
+    lost = text.replace("Ventricular fibrillation.", "Ventricular fibrillation.\n\nPre-existing hypocalcemia.")
+    assert "COV-02" in rules(good, lost)
+
+
+def test_every_ndc_in_how_supplied_must_be_extracted(good, text):
+    assert "COV-04" in rules(good, text.replace("NDC 12345-678-90", "NDC 12345-678-90 and 12345-679-90"))
+    assert "COV-04" not in rules(good, text.replace("NDC 12345-678-90", "NDC 12345-678-90 and 12345-678-30"))
+    assert "COV-04" not in rules(good, text + "\nCompared with NDC 55555-444-33")
+
+
+def test_orally_supports_oral_only_for_a_route(good, text):
+    good["products"][0]["routes"] = [{"value": "oral", "quote": "Take orally"}]
+    assert not rules(good, text + "\nTake orally")
+    good["products"][0]["name"] = {"value": "oral", "quote": "Take orally"}
+    assert "CIT-03" in rules(good, text + "\nTake orally")

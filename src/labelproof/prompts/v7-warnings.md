@@ -10,7 +10,7 @@ Rules
 
 Fields
 - boxed_warning: the first sentence or title of the boxed warning. A boxed warning comes before the numbered sections or is headed BOXED WARNING or "WARNING:" with a subject. If the label parts show none, use null.
-- contraindications: everything under the Contraindications heading, from its first word to its last. One entry for each sentence or bullet, copied in full, in order. If it is a list, also copy the line that introduces the list as its own entry. Leave out the heading and section numbers. If it says only "None", the one entry is "None".
+- contraindications: everything under the Contraindications heading, from its first word to its last. One entry for each sentence or bullet, copied in full, in order. If it is a list, also copy the line that introduces the list as its own entry. If the section has titled parts, such as "4.1 Hypersensitivity", copy each title without its number as its own entry. Leave out the main heading and section numbers. If it says only "None", the one entry is "None".
 
 Example label
 <label>

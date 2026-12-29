@@ -47,7 +47,7 @@ def test_neighbours_overlap_by_at_most_five_percent():
 def test_dropping_a_part_is_blocked(good):
     text, _ = long_label(200_000)
     spans = chunker.split(text, limit(40_000))
-    rules = {f.rule for f in verify(good, text, chunk_spans=spans[:2] + spans[3:]).blocks()}
+    rules = {f.rule for f in verify(good, text, unsent=uncovered(text, spans[:2] + spans[3:])).blocks()}
     assert "ENV-03" in rules
 
 

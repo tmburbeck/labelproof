@@ -52,3 +52,9 @@ def test_offsets_point_into_the_original():
 
 def test_empty_quote():
     assert Source("abc").find("  ") is None
+
+
+def test_only_a_full_stop_after_a_word_is_forgiven():
+    s = Source("Contraindications: None (4)\nGive 2.5 mg/mL")
+    assert s.find("None.") and s.places("None.")
+    assert s.find("Nothing.") is None and s.find("None!") is None and not s.find("2.").clean

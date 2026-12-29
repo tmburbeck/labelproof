@@ -13,6 +13,7 @@ from conftest import GOOD, TEXT, new_database
 from labelproof import cli, triage, worker
 from labelproof.client import LlamaServer, SpendRefused
 from labelproof.load import load
+from labelproof.sections import pick
 from labelproof.worker import RunMismatch, RunStopped, Worker, start_run
 
 
@@ -59,9 +60,12 @@ def test_a_label_is_accepted_and_everything_is_recorded(pipe):
     run = pipe.start()
     assert pipe.worker(run).work() == 1
     assert pipe.one("SELECT payload, provenance FROM pipeline.released_extractions") == (GOOD, "verified")
-    assert pipe.one("SELECT input_tokens, cache_read_tokens, output_tokens, stop_reason, http_status FROM pipeline.model_calls") \
-        == (60, 40, 20, "end_turn", 200)
-    assert pipe.one("SELECT start_char, end_char FROM pipeline.chunks") == (0, len(TEXT))
+    assert pipe.conn.execute("SELECT input_tokens, cache_read_tokens, output_tokens, stop_reason, http_status FROM pipeline.model_calls").fetchall() \
+        == [(60, 40, 20, "end_turn", 200)] * 3
+    sent = pipe.conn.execute("SELECT question, spans FROM pipeline.chunks ORDER BY ordinal").fetchall()
+    assert [q for q, _ in sent] == ["products", "warnings", "doses"]
+    assert [[(r.lower, r.upper) for r in s] for q, s in sent] == [pick(TEXT, q) or [(0, len(TEXT))] for q, _ in sent]
+    assert "FORMS AND STRENGTHS" not in pipe.stub.requests[1]  # the question about warnings holds only the warnings
 
 
 def test_a_blocked_record_is_dead_lettered_once_with_its_findings(pipe):
@@ -72,7 +76,7 @@ def test_a_blocked_record_is_dead_lettered_once_with_its_findings(pipe):
     pipe.worker(pipe.start()).work()
     assert pipe.one("SELECT reason, extraction_id IS NOT NULL FROM pipeline.dead_letters") == ("guardrail_block", True)
     assert pipe.one("SELECT count(*) FROM pipeline.findings WHERE rule = 'UNIT-02' AND severity = 'block'")[0] == 1
-    assert len(pipe.stub.requests) == 1  # never retried
+    assert len(pipe.stub.requests) == 3  # one for each question, never retried
 
 
 @pytest.mark.parametrize(("mode", "answer", "reason", "calls"), [
@@ -91,19 +95,21 @@ def test_every_failure_reaches_its_reason_and_is_logged(pipe, mode, answer, reas
         pipe.conn.execute("UPDATE pipeline.jobs SET available_at = now()")  # skip the retry delay
         w.work(max_jobs=1)
     assert pipe.one("SELECT reason, attempt FROM pipeline.dead_letters") == (reason, calls)
-    assert pipe.one("SELECT count(*), count(latency_ms) FROM pipeline.model_calls") == (calls, calls)
+    # All three answers arrive before a record that cannot be stored fails. Every other failure stops at the first question.
+    logged = calls * 3 if isinstance(answer, dict) and "products" in answer and answer is not GOOD else calls
+    assert pipe.one("SELECT count(*), count(latency_ms) FROM pipeline.model_calls") == (logged, logged)
 
 
 def test_a_long_label_is_split_sent_in_parts_and_merged(pipe):
     text = TEXT + "".join(f"{n} EXTRA SECTION\n" + "Nothing to extract in this sentence.\n" * 60 for n in range(6, 12))
     empty = {"labeler": None, "products": [], "boxed_warning": None, "contraindications": [], "doses": []}
-    pipe.stub.answer = lambda user: GOOD if "ACMEDIG" in user else empty
+    pipe.stub.answer = lambda user: GOOD if "ACMEDIG" in user or "Ventricular" in user else empty
     client = pipe.client(max_output=1_000)
-    client.context = client.count(worker.prompt.SYSTEM, "") + 1_000 + 1_500
+    client.context = client.count(worker.prompt.SYSTEMS["products"], "") + 1_000 + 1_500
     pipe.docs(1, text)
     pipe.worker(pipe.start(client), client).work()
     n = pipe.one("SELECT count(*) FROM pipeline.chunks")[0]
-    assert n > 1 and len(pipe.stub.requests) == n == pipe.one("SELECT count(*) FROM pipeline.model_calls")[0]
+    assert n > 3 and len(pipe.stub.requests) == n == pipe.one("SELECT count(*) FROM pipeline.model_calls")[0]
     assert pipe.one("SELECT payload FROM pipeline.released_extractions") == (GOOD,)
 
 
@@ -160,7 +166,7 @@ def test_stopping_and_continuing_repeats_no_finished_label(pipe, capsys):
     assert w.work(max_jobs=5) == 5
     assert cli.main(base) == 0  # the same command a person would run again
     assert "10 labels, 10 accepted, 0 dead-lettered, 0 unfinished" in capsys.readouterr().out
-    assert len(pipe.stub.requests) == 10
+    assert len(pipe.stub.requests) == 30
 
 
 def test_ctrl_c_gives_the_label_back(pipe, monkeypatch):
@@ -285,6 +291,6 @@ def test_a_resolution_needs_a_name_and_a_reason(dead):
 def test_export_matches_the_scorer_format(dead):
     rows = cli.export(dead.conn, "r")
     assert len(rows) == 3 and rows[0]["dead_letter"] and rows[0]["doc_id"] == "d000"
-    assert rows[0]["usage"] == {"input_tokens": 60, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 40, "output_tokens": 20}
+    assert rows[0]["usage"] == {"input_tokens": 180, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 120, "output_tokens": 60}
 
 

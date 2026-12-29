@@ -12,6 +12,7 @@ Exit 1 if a fault marked "must catch" escapes, or if a clean oracle is blocked.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import json
 import re
@@ -23,6 +24,7 @@ from pathlib import Path
 from labelproof.citations import Source
 from labelproof.guardrails import _BOXED, Verdict, contraindications_span, verify
 from labelproof.ndc import NDC_RE, product_ndc
+from labelproof.sections import strength_places
 from labelproof.units import Quantity, equivalent, find_quantities, lookup, same_quantity
 
 
@@ -49,6 +51,10 @@ def oracle(case: dict) -> dict:
 
     ndcs, seen = [], set()
     want_ndcs = {product_ndc(n) for n in gold["ndcs"]}
+    for a, b in strength_places(text):  # a repackager's label also lists the manufacturer's, which the key leaves out
+        for n in NDC_RE.findall(text[a:b]):
+            with contextlib.suppress(ValueError):
+                want_ndcs.add(product_ndc(n))
     for m in NDC_RE.finditer(text):
         try:
             key = product_ndc(m.group(0))

@@ -1,6 +1,6 @@
 # Guardrails and scoring specification
 
-Ruleset 1.6.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/scoring.py`.
+Ruleset 1.7.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
 
 ## What this layer proves
 
@@ -27,7 +27,7 @@ The model is never asked how confident it is. "Low confidence" means a named rul
 |---|---|---|
 | ENV-01 | block | Stop reason is not `end_turn` (`max_tokens`, `refusal`, `schema_enforcement_failed`, and so on), even if the JSON parses |
 | ENV-02 | block | Output is not valid JSON, or does not match the schema. Unknown keys fail |
-| ENV-03 | block | Any non-space source character was in no chunk sent to the model |
+| ENV-03 | block | A section that a question needs was not sent in full. Which sections those are: `src/labelproof/sections.py` |
 | ENV-04 | block | Two parts of a split label gave different labelers, or put one NDC on two products |
 
 ### Citations
@@ -38,7 +38,7 @@ The model is never asked how confident it is. "Low confidence" means a named rul
 | CIT-03 | block | The value's words are not in its quote, or an ingredient is not named in the document |
 | CIT-04 | warn | The quote for a name, company, dosage form or route differs from the source only in capital letters |
 
-**Matching.** Try the exact text, then compare after undoing extraction typography: whitespace runs, soft
+**Matching.** One full stop after the last word of a quote is ignored, because models add it to `None`. Try the exact text, then compare after undoing extraction typography: whitespace runs, soft
 hyphens, zero-width characters, ligatures, curly quotes, dash variants, and hyphens between letters.
 Digits, decimal points and units are never altered. Unicode NFKC is prohibited because it turns `10⁹` into `109`.
 Offsets are computed by code, never taken from the model.
@@ -50,6 +50,15 @@ Offsets are computed by code, never taken from the model.
 | NUM-02 | block | The number, with a unit, is not in the quote |
 | NUM-03 | block | A dose range runs high to low |
 | NUM-04 | block | A "dose" is a body weight (`40 kg`) or a kidney test result (`creatinine clearance 70 mL/min`) |
+
+### Strengths
+| Rule | Severity | Fails when |
+|---|---|---|
+| STR-01 | block | The label goes on to say the amount is "equivalent to" another one: `5.631 g fosfomycin tromethamine (equivalent to 3 g fosfomycin)`. The first number is the weight of the salt |
+| STR-02 | block | Dosage Forms, How Supplied and the package label print strengths, and this is not one of them, after conversion |
+
+Both catch a number that is really on the label but is the wrong fact. STR-02 ignores amounts per kg (doses) and grams beside a strength
+in mg (tube sizes). It says nothing when those sections print no strength.
 
 ### Units
 | Rule | Severity | Fails when |
@@ -64,6 +73,8 @@ Offsets are computed by code, never taken from the model.
 **Conversion.** Exact `Decimal` arithmetic within one dimension only: mass, volume, equivalents, amount,
 activity, percent. `units → mg` is refused because it depends on the drug. Values are recorded **as printed**: if the
 quote says `500 mcg`, the answer `0.5 mg` blocks under NUM-02. Code converts afterwards.
+
+**Daily amounts.** `40 mg daily`, `40 mg once a day` and `9 mg total daily dose` support 40 or 9 mg/day. `40 mg twice daily` does not: that is 80 mg/day.
 
 **Lists.** In `1, 2 and 5 mg`, every number takes the unit. `500 mg in 100 mL` may be a 500 mg *dose*, but as a
 *strength* it must keep its denominator.
@@ -90,10 +101,20 @@ converting existing codes by adding leading zeros. NDC-01 checks form only; CIT-
 | Rule | Severity | Fails when |
 |---|---|---|
 | COV-01 | block | The source has a boxed warning or contraindications section, or the page has a drawn warning box, and nothing was extracted |
-| COV-02 | block below 50%, warn below 80% | Quotes cover too little of the contraindications section |
+| COV-02 | block below 80%, warn below 95% | Quotes cover too little of the contraindications section. References such as `[see Warnings (5.7)]` are not counted |
 | COV-03 | block | No product, or a product without an active ingredient |
+| COV-04 | block | How Supplied or the package label lists an NDC product code that was not extracted |
 
 Citation rules cannot see omissions, because a missing item has no quote to check. COV rules exist for that.
+
+### Repairs
+Before the check, `repair.py` finishes two things the model often leaves out, using only what the label prints. Each repair is stored as a
+warning, the model's own answer stays in `pipeline.model_calls`, and the repaired record goes through every rule above.
+
+| Rule | Severity | What was changed |
+|---|---|---|
+| FIX-01 | warn | A denominator was added, because the quote prints exactly one for that number: `5 mg/kg` |
+| FIX-02 | warn | The model gave no boxed warning, so it was taken from the box drawn on the page |
 
 ## 3. Adding or changing a rule
 

@@ -69,9 +69,9 @@ instruction hidden in a label can only change output that then has to pass verif
 
 ### Chunking
 
-One request holds a whole label when it fits. The limit is the model's context window, minus the prompt and reserved output. Above it, split at section boundaries, never inside a
+Each label gets three requests: products, warnings and doses, each with the sections that can answer it, or the whole label when a heading is missing (decision 9). The limit is the model's context window, minus the prompt and reserved output. Above it, split at section boundaries, never inside a
 table, repeating the previous 5% as overlap. Merge by removing items with the same value and source position; if two chunks
-disagree on the labeler or give one NDC to two products, ENV-04 blocks the record. ENV-03 then confirms the spans cover the entire text.
+disagree on the labeler or give one NDC to two products, ENV-04 blocks the record. ENV-03 then confirms that every chosen section was sent in full.
 
 The client counts tokens before sending and refuses input over the limit, because some local runtimes cut long input without an error.
 ENV-03 cannot see that: it checks what was sent, not what the model read.
@@ -127,7 +127,7 @@ erDiagram
 | `document_texts` | Document × parser version | `content`, `drawn_boxes`. Cannot be updated, because quote offsets point into it |
 | `runs` | Configuration | Model, effort, prompt hash, schema hash, ruleset, parser, git commit, `max_attempts`, `budget_usd` |
 | `jobs` | Run × document | `state`, `attempt`, lease, `available_at`, `batch_id`. Unique `(run_id, document_id)` |
-| `chunks` | Span sent | `start_char`, `end_char`, `ordinal` |
+| `chunks` | One request: which question it asks and which parts of the text it holds | `question`, `spans`, `ordinal` |
 | `model_calls` | API response, failures included | Tokens by type, cost, latency, `stop_reason`, `request_id`, raw output. Append-only |
 | `extractions` | Job attempt | `payload` (JSONB), `verdict`, `ruleset_version`. Frozen once accepted |
 | `findings` | Failed rule | `rule`, `severity`, `path`, `message`. Append-only |

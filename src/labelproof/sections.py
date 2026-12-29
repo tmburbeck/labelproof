@@ -9,7 +9,8 @@ from __future__ import annotations
 import re
 from itertools import pairwise
 
-from labelproof.citations import Source
+from .citations import Source
+from .ndc import NDC_RE
 
 _TITLES = {
     "boxed": r"BOXED WARNING|WARNINGS?:[^\n]{3,120}",
@@ -39,7 +40,6 @@ DESCRIPTION_CHARS = 5000  # "Each mL contains"
 PACKAGE_CHARS = 6000      # every panel after the first package heading, for NDCs printed only there
 BOX_CHARS = 3000
 NEAR_NDC = 400
-_NDC = re.compile(r"\b\d{4,5}-\d{3,4}-\d{1,2}\b")
 
 
 def bodies(text: str) -> dict[str, tuple[int, int]]:
@@ -50,6 +50,15 @@ def bodies(text: str) -> dict[str, tuple[int, int]]:
         if name not in found or end - start > found[name][1] - found[name][0]:
             found[name] = (start, end)
     return found
+
+
+def strength_places(text: str) -> list[tuple[int, int]]:
+    """Where a label states what the product is sold as: Dosage Forms, How Supplied and the package panels."""
+    at = bodies(text)
+    spans = [at[name] for name in ("forms", "supplied") if name in at]
+    if panels := [m.start() for m in _HEADING.finditer(text) if m.lastgroup == "package"]:
+        spans.append((panels[0], len(text)))
+    return _joined(spans)
 
 
 def _joined(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -77,7 +86,7 @@ def pick(text: str, question: str, drawn_boxes: list[str] | None = None) -> list
                 spans.append((a, min(b, a + DESCRIPTION_CHARS)))
             if panels := [m.start() for m in _HEADING.finditer(text) if m.lastgroup == "package"]:
                 spans.append((panels[0], min(len(text), panels[0] + PACKAGE_CHARS)))
-            for m in _NDC.finditer(text):  # repackagers print theirs in odd places
+            for m in NDC_RE.finditer(text):  # repackagers print theirs in odd places
                 if not any(x <= m.start() and m.end() <= y for x, y in spans):
                     spans.append((max(0, m.start() - NEAR_NDC), min(len(text), m.end() + NEAR_NDC // 4)))
         case "warnings":

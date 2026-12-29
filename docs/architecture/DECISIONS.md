@@ -114,16 +114,22 @@ and next year's rewrite.
 
 **Revisit when** probably never for the acceptance rule; the retry logic could move to Python if it grows.
 
-## 9. The whole label in one request when it fits; chunk when it does not
+## 9. Three short questions, each with only the sections that can answer it
 
-**Why.** Sections refer to each other, and a chunk boundary is a chance to lose something. The largest dev label is about 29,000
-tokens. The limit is set per model: its context window, minus the prompt and the space reserved for output. Local models may need chunking often; Claude would not.
+**Why.** Until prompt v6 a request held the whole label, about 45,000 characters, and asked for everything at once. A small free model was slow
+(560 s a label on average) and careless: 8 of 50 development labels were accepted. Now products, warnings and doses are asked separately, with about 4,500, 1,100
+and 3,400 characters. In a trial on the same 50 labels this took 116 s a label.
 
-**Alternatives.** Always split; retrieve only relevant sections (cheaper, but a retrieval miss is a silent omission).
+**The danger** is a section that is not found, because then nothing in the answer shows that something is missing. So the choice is made by fixed code
+(`sections.py`), not by search or a model; if a heading is missing, that question gets the whole label; every product code in the label is sent with
+the text around it; ENV-03 checks that all chosen sections were sent; and the COV rules read the whole label, not only what was sent.
 
-**Trade-off.** Input is paid for sections that hold no answers. Accuracy may also fall on long inputs, which is untested here.
+**Alternatives.** The whole label in one request (the old choice, still the fallback); retrieval by similarity (cheaper to write, but a miss is silent).
 
-**Revisit when** dev results show accuracy falling with label length.
+**Trade-off.** Three requests repeat three sets of instructions. A fact printed only in an unusual section can be missed: a strength given only
+under Clinical Pharmacology, for example. A text too long for the model is still split, never cut off.
+
+**Revisit when** a larger model with cached input makes the whole label affordable. The two can then be compared on the same labels.
 
 ## 10. DailyMed for extraction, PubMed Central for table parsing
 

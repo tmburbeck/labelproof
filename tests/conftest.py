@@ -130,10 +130,11 @@ class Stub:
                 if self.path == "/tokenize":
                     return self.reply(200, {"tokens": [0] * (len(body["content"]) // 4)})
                 user = body["messages"][1]["content"]
+                fields = body["response_format"]["json_schema"]["schema"].get("required", [])
                 stub.requests.append(user)
                 time.sleep(stub.delay)
                 try:
-                    self.reply(*stub.respond(user))
+                    self.reply(*stub.respond(user, fields))
                 except BrokenPipeError:  # the client gave up waiting
                     pass
 
@@ -145,7 +146,7 @@ class Stub:
         self.http.shutdown()
         self.http.server_close()
 
-    def respond(self, user):
+    def respond(self, user, fields):
         match self.mode:
             case "429" | "500" | "503" | "400":
                 return int(self.mode), {"error": {"message": "no"}}
@@ -154,6 +155,8 @@ class Stub:
             case "broken_http":
                 return 200, b"{not json"
         text = self.answer(user) if callable(self.answer) else self.answer
+        if isinstance(text, dict):  # a whole record: answer only what was asked
+            text = {f: v for f, v in text.items() if f in fields or not fields}
         text = text if isinstance(text, str) else json.dumps(text)
         finish = "length" if self.mode == "length" else "stop"
         return 200, {"id": "req-1", "choices": [{"finish_reason": finish, "message": {"content": text}}],

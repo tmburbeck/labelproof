@@ -6,6 +6,7 @@ Rule IDs are specified in docs/architecture/GUARDRAILS-SPEC.md. Keep the two in 
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import json
 import re
@@ -17,19 +18,21 @@ from pydantic import ValidationError
 
 from .citations import Match, Source, normalise
 from .models import Extraction
-from .ndc import normalise_ndc
+from .ndc import NDC_RE, normalise_ndc, product_ndc
+from .sections import strength_places
 from .units import (
     Mention,
     Quantity,
     UnitError,
     check_per_unit,
+    equivalent,
     find_quantities,
     lookup,
     parse_number,
     same_quantity,
 )
 
-RULESET_VERSION = "1.6.0"
+RULESET_VERSION = "1.7.0"
 
 
 class Severity(StrEnum):
@@ -75,9 +78,9 @@ STRENGTH_DIMENSIONS = {"mass", "activity", "equivalent", "amount", "percent"}
 
 _CI_HEADING = re.compile(r"^[ \t\f]*(?:4[ .]*)?CONTRAINDICATIONS[ \t]*:?[ \t]*$", re.MULTILINE)
 _NEXT_HEADING = re.compile(
-    r"^[ \t\f]*(?:5[ .]+)?(?:BOXED WARNING|WARNINGS?|PRECAUTIONS|WARNINGS AND PRECAUTIONS|ADVERSE REACTIONS"
+    r"^[ \t\f]*(?:\d{1,2}[ .]+)?(?:BOXED WARNING|WARNINGS?|PRECAUTIONS|WARNINGS AND PRECAUTIONS|ADVERSE REACTIONS"
     r"|DRUG INTERACTIONS|OVERDOSAGE|DOSAGE AND ADMINISTRATION|INDICATIONS AND USAGE|DESCRIPTION"
-    r"|CLINICAL PHARMACOLOGY)[ \t]*:?[ \t]*$", re.MULTILINE)
+    r"|CLINICAL PHARMACOLOGY|HOW SUPPLIED[^\n.]{0,60})[ \t]*:?[ \t]*$", re.MULTILINE)
 # Older labels never say "boxed warning"; the box is only a "WARNING: SUBJECT IN CAPITALS" line.
 _BOXED = re.compile(r"(?i:boxed warning)|^[ \t\f]*WARNINGS?:[ \t]*[A-Z][A-Z ,/()-]{7,}$", re.MULTILINE)
 
@@ -85,8 +88,20 @@ _BOXED = re.compile(r"(?i:boxed warning)|^[ \t\f]*WARNINGS?:[ \t]*[A-Z][A-Z ,/()
 _KIDNEY = re.compile(r"clearance|\bcr\.?cl|\bcl\s?cr|gfr\b", re.IGNORECASE)
 KIDNEY_WORD_WITHIN = 60  # characters before the number
 
-CI_BLOCK_BELOW = Decimal("0.50")
-CI_WARN_BELOW = Decimal("0.80")
+CI_BLOCK_BELOW = Decimal("0.80")
+CI_WARN_BELOW = Decimal("0.95")
+# "[see Warnings and Precautions (5.7, 5.9)]" and "(5.1)" point elsewhere. A quote without them has lost nothing.
+_CROSS_REFERENCE = re.compile(r"[\[(]\s*(?:see\b[^\[\]()]*(?:\([^()]*\)[^\[\]()]*)*|\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*)[\])]", re.IGNORECASE)
+
+# "5.631 grams of fosfomycin tromethamine (equivalent to 3 grams of fosfomycin)": the first number is the weight of the salt.
+_EQUIVALENT_TO = re.compile(r"(?:(?!\.\s)[^;]){0,100}?\bequivalent\s+to\b", re.IGNORECASE)
+_WEIGHED = {"mass", "activity"}
+
+# "40 mg daily" is 40 mg/day. "0.5 mg twice daily" is not 0.5 mg/day, so no count may stand in between.
+_DAILY = re.compile(
+    r"(?:\s*(?:to|or|-|\u2013)\s*[\d.,]+\s*[A-Za-z]+(?:/[A-Za-z]+)?)?"
+    r"(?:\s+of(?:\s+(?!(?:once|twice|two|three|four|five|six|times?|every|each|divided)\b)[A-Za-z]+){1,4}?)?"
+    r"[\s-]*(?:total\s+daily\s+dose|(?:once\s+)?(?:daily|(?:a|per|each)\s+day))\b(?!\s+every)", re.IGNORECASE)
 
 
 def contraindications_span(text: str) -> tuple[int, int] | None:
@@ -128,6 +143,10 @@ class _Checker:
         else:
             self.quote(path, quote)
         words = _words(value)
+        if path.rpartition(".")[2].startswith("routes"):  # "taken orally" supports "oral"
+            words -= {w for w in words if w + "ly" in _words(quote)}
+            if not words and _words(value):
+                return
         # Joined as well as split: "contra-\nindicated" is one word, "BRAND- generic" is two.
         if not words or not words <= _words(quote) | _words(quote, join_hyphens=True):
             self.add("CIT-03", path, f"value {value!r} is not supported by its quote {quote[:120]!r}")
@@ -167,6 +186,11 @@ class _Checker:
                 return same_quantity(m.quantity, claim) or (
                     is_dose and m.diluted and same_quantity(Quantity(v, m.quantity.unit), claim))
 
+            def daily(m: Mention) -> bool:
+                q = m.quantity
+                per_day = Quantity(q.value, q.unit, q.per_value, f"{q.per_unit}/day" if q.per_unit else "day")
+                return is_dose and same_quantity(per_day, claim) and bool(_DAILY.match(quote, m.end))
+
             # Read the amount where the quote stands. Its denominator may be just outside the quote: "Each mL contains | 5 mg",
             # or "5 mg | /mL". Where a quote stands in several places, any reading may support a claim. But a bare
             # "5 mg" cannot support a strength of 5 mg if in one of those places the label says 5 mg/mL.
@@ -174,11 +198,46 @@ class _Checker:
             read = [m for m in self.doc_quantities if m.quantity.value == v and lookup(m.quantity.unit) == lookup(unit)
                     and any(a <= m.start < b for a, b in places)] or same_number
             hides = not is_dose and not per_unit and any(m.quantity.per_unit in CONCENTRATION for m in read)
-            if hides or not any(agrees(m) for m in read):
+            if hides or not (any(agrees(m) for m in read) or any(daily(m) for m in same_number)):
                 says = ", ".join(sorted({str(m.quantity) for m in read}))
                 self.add("UNIT-03", path, f"claimed {claim}, but the label says {says}: denominator differs")
         self.notation(path, quote)
         return v
+
+    def strength(self, path: str, value: Decimal, unit: str, per_value: str | None, per_unit: str | None, quote: str) -> None:
+        """A number that is on the label but is not the strength the product is sold by."""
+        mine = lookup(unit)
+        if mine.dimension not in _WEIGHED:
+            return
+        amount = value * mine.factor
+
+        def same_amount(q: Quantity) -> bool:
+            u = lookup(q.unit)
+            return u.dimension == mine.dimension and q.value * u.factor == amount
+
+        spans = self.src.places(quote)
+        here = [m for m in self.doc_quantities if same_amount(m.quantity) and any(a <= m.start < b for a, b in spans)]
+        if here and all(self.salt_weight(m, same_amount) for m in here):
+            self.add("STR-01", path, f"{value} {unit} is stated as equivalent to another amount: "
+                     "it is the weight of the salt, not the strength")
+
+        printed = [m.quantity for a, b in strength_places(self.src.text) for m in find_quantities(self.src.text[a:b])]
+        # "30 g" beside a strength in mg is the size of the tube, and "5 mg/kg" is a dose.
+        rivals = [q for q in printed if lookup(q.unit).dimension == mine.dimension and (q.per_unit is None or q.per_unit in CONCENTRATION)
+                  and (lookup(q.unit).canonical != "g" or mine.canonical == "g")]
+        rivals = rivals or [q for q in printed if lookup(q.unit).dimension == "percent"]
+        claim = Quantity(value, unit, parse_number(per_value) if per_value else None, per_unit)
+        if rivals and not any(same_amount(q) or equivalent(q, claim) for q in printed):
+            seen = ", ".join(sorted({str(q) for q in rivals})[:6])
+            self.add("STR-02", path, f"{claim} is not among the strengths in Dosage Forms, How Supplied and the package label ({seen})")
+
+    def salt_weight(self, m: Mention, same_amount) -> bool:
+        after = self.src.text[m.end:m.end + 260]
+        hit = _EQUIVALENT_TO.match(after)
+        if not hit:
+            return False
+        told = [n.quantity for n in find_quantities(after[hit.end():hit.end() + 80]) if lookup(n.quantity.unit).dimension in _WEIGHED]
+        return bool(told) and not any(same_amount(q) for q in told)
 
     def measures_patient(self, path: str, value: str, unit: str, at: Match) -> None:
         """A body weight or a kidney test result given as a dose. The number and unit are real, the meaning is not."""
@@ -235,7 +294,8 @@ class _Checker:
             return
         # Search inside the section: the same sentence often appears earlier, in Highlights.
         body = Source(self.src.text[slice(*section)])
-        want = {i for i, ch in enumerate(body.text) if ch.isalnum()}
+        elsewhere = {i for m in _CROSS_REFERENCE.finditer(body.text) for i in range(*m.span())}
+        want = {i for i, ch in enumerate(body.text) if ch.isalnum()} - elsewhere
         if not want:
             return
         if not quotes:
@@ -248,24 +308,40 @@ class _Checker:
             self.add("COV-02", "contraindications", f"quotes cover {ratio:.0%} of the section: possible truncation", sev)
 
 
+    def ndc_coverage(self, values: list[str]) -> None:
+        def products(raw: list[str]) -> set[str]:
+            out = set()
+            for n in raw:
+                with contextlib.suppress(ValueError):  # NDC-shaped, but not one
+                    out.add(product_ndc(n))
+            return out
+        text = self.src.text
+        printed = products([n for a, b in strength_places(text) for n in NDC_RE.findall(text[a:b])])
+        if left := printed - products(values):
+            self.add("COV-04", "products.ndcs", f"How Supplied or the package label also lists {', '.join(sorted(left)[:6])}")
+
+
 def _words(s: str, *, join_hyphens: bool = False) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", normalise(s, join_hyphens=join_hyphens)[0].lower()))
 
 
-def uncovered(text: str, spans: list[tuple[int, int]]) -> int:
-    """Count of non-space characters in text that no processed chunk covered."""
-    missing, pos = 0, 0
-    for s, e in sorted(spans):
-        missing += len(re.sub(r"\s", "", text[pos:max(pos, s)]))
-        pos = max(pos, e)
-    return missing + len(re.sub(r"\s", "", text[pos:]))
+def uncovered(text: str, spans: list[tuple[int, int]], needed: list[tuple[int, int]] | None = None) -> int:
+    """Count of non-space characters in the needed parts of the text (by default all of it) that no request covered."""
+    missing = 0
+    for pos, stop in needed or [(0, len(text))]:
+        for s, e in sorted(spans):
+            missing += len(re.sub(r"\s", "", text[pos:min(stop, max(pos, s))]))
+            pos = max(pos, e)
+        missing += len(re.sub(r"\s", "", text[pos:stop])) if pos < stop else 0
+    return missing
 
 
 def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
-           chunk_spans: list[tuple[int, int]] | None = None, drawn_boxes: list[str] | None = None,
+           unsent: int = 0, drawn_boxes: list[str] | None = None,
            conflicts: list[str] | None = None) -> Report:
     """Check an extraction. Never raises on bad model output: every failure becomes a finding.
 
+    unsent counts the characters a question needed that no request held (uncovered).
     drawn_boxes holds the text of boxes found as lines on the page (boxes.py), which the text itself does not show.
     conflicts names the fields on which the parts of a split label disagreed (chunker.merge).
     """
@@ -273,8 +349,8 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
 
     if stop_reason != "end_turn":
         c.add("ENV-01", "$", f"model stopped with {stop_reason!r}; the output is not complete")
-    if chunk_spans is not None and (n := uncovered(source_text, chunk_spans)):
-        c.add("ENV-03", "$", f"{n} source characters were never sent to the model")
+    if unsent:
+        c.add("ENV-03", "$", f"{unsent} source characters were never sent to the model")
     for name in conflicts or []:
         c.add("ENV-04", name, "parts of the label gave different answers")
     try:
@@ -312,11 +388,13 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
                     c.add("UNIT-01", path, f"{g.unit} cannot express a strength")
                 elif v is not None:
                     c.unit_conflict(path, v, g.unit)
+                    c.strength(path, v, g.unit, g.per_value, g.per_unit, g.quote)
             except UnitError:
                 pass  # already reported by UNIT-01
             if not _words(g.name) <= _words(source_text):
                 c.add("CIT-03", path, f"ingredient {g.name!r} is not named in the source")
 
+    c.ndc_coverage([n.value for p in x.products for n in p.ndcs])
     for i, d in enumerate(x.doses):
         path = f"doses[{i}]"
         at = c.quote(path, d.quote)

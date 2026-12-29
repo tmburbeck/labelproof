@@ -59,7 +59,14 @@ def draw(work: Path, manifests: Path, size: int, name: str) -> list[dict]:
     used, chosen, pos = Counter(), [], 0
     with ThreadPoolExecutor(d.WORKERS) as pool:
         while any(need.values()) and pos < len(order):
-            batch, pos = order[pos:pos + 80], pos + 80
+            open_forms = {cell.split("/")[0] for cell, n in need.items() if n}
+            batch = []
+            while len(batch) < 80 and pos < len(order):
+                guess = d.form_group([order[pos]["title"].rsplit("[", 1)[0]])
+                # "SOLUTION" in a title may be oral or not, so it is looked at for both groups.
+                if open_forms & ({guess, "other"} if guess == "oral_liquid" else {guess}):
+                    batch.append(order[pos])
+                pos += 1
             for c in filter(None, pool.map(partial(_look, work), batch)):  # map keeps the order, so the draw is repeatable
                 if not need[c["stratum"]] or seen & set(c["ingredients"]) or any(used[i] >= d.PER_INGREDIENT for i in c["ingredients"]):
                     continue

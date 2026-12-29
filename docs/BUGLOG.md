@@ -144,7 +144,7 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 55 | The first version of the table rule compared a code only with its own line. It caught 0 of 3 swapped rows on real labels, which print the strength above the code | Check that missed | Swapping rows in real records |
 | 56 | The first version of the inactive-ingredient rule blocked fosaprepitant and valacyclovir, whose keys name aprepitant and acyclovir | False alarm | Checking against the key |
 | 57 | While updating the figures, the assistant printed a report with the reasons for about 40 blocked **test** labels. The rule is totals only | Process | Noticed at once |
-| 58 | **Open.** The scorer called 7 of 28 released records wrong, and all 7 say what the label says: base against salt, percent against mg/mL, vial against mixed liquid, one tablet split in two, and one key that is wrong by a factor of ten | Benchmark | 50 more unseen labels |
+| 58 | The scorer called 7 of 28 released records wrong, and all 7 say what the label says: base against salt, percent against mg/mL, vial against mixed liquid, one tablet split in two, and one key that is wrong by a factor of ten. Scorer 2 accepts the first kinds when the label proves them and marks the rest unsettled | Benchmark | 50 more unseen labels |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.

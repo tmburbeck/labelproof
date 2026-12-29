@@ -13,6 +13,7 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import pairwise
 from math import sqrt
 
 from pydantic import ValidationError
@@ -22,6 +23,8 @@ from .models import Extraction
 from .ndc import NDC_RE, printed_in_pieces, product_ndc
 from .units import Mention, Quantity, UnitError, equivalent, find_quantities, lookup, parse_number
 
+SCORER_VERSION = "2"  # frozen for the benchmark; 1 is what strict=True still computes
+
 CORRECT = "correct"
 MISSING = "missing"
 UNIT_ERROR = "unit_error"  # right digits, wrong unit, or off by a power of 1000
@@ -29,6 +32,7 @@ VALUE_ERROR = "value_error"  # right ingredient, wrong strength
 SPURIOUS_GROUNDED = "spurious_grounded"  # not in the key, but the document does say it
 SPURIOUS_UNGROUNDED = "spurious_ungrounded"  # in neither: a hallucination
 UNANSWERABLE = "unanswerable"  # in the key, but absent from the text the pipeline was given
+UNSETTLED = "unsettled"  # the label prints the record's strength and never prints the key's: a person has to decide
 
 WRONG = {UNIT_ERROR, VALUE_ERROR, SPURIOUS_UNGROUNDED}
 CI_RECALL_FLOOR = 0.90
@@ -40,8 +44,12 @@ _KIND = r"(?:[A-Za-z-]+\s+){0,4}?"  # "single dose glass"
 _PER_CONTAINER = re.compile(rf"[*\u2020]?\s*(?:[A-Za-z][A-Za-z\s-]{{0,40}}?\s)?(?:per|in\s+each)\s+{_KIND}{_CONTAINER}", re.IGNORECASE)
 _CONTAINER_HOLDS = re.compile(rf"\b{_CONTAINER}\s+(?:that\s+)?contain(?:s|ing)\s+$", re.IGNORECASE)
 _ENDS_IN_CONTAINER = re.compile(rf"{_CONTAINER}$", re.IGNORECASE)  # "150 mg per vial" is read as one amount, "per vial" included
+_SENTENCE = re.compile(r"[.!?]\s+(?=[A-Z])")
 MIX_TOLERANCE = Decimal("0.02")  # mixing tables round: 330 mg/mL x 3 mL = 990 mg for a 1 gram vial
 MIX_NEAR = 80
+SALT_GAP = 60
+_SALT_LINK = re.compile(r"\b(?:equivalent\s+to|equal\s+to|present\s+as|as)\b", re.IGNORECASE)
+_NAME_ENDS = re.compile(r"\s*(?:[,;:.()\[\]*]|free\s+(?:acid|base)\b|base\b|per\b|$)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -68,12 +76,14 @@ def _same_ingredient(predicted: str, names: list[str]) -> bool:
         p and (p <= _words(n) or _words(n) <= p) for n in names)
 
 
-def _container_holds(text: str, mentions: list[Mention], key: Quantity, said: Quantity) -> bool:
+def _container_holds(text: str, mentions: list[Mention], key: Quantity, said: Quantity, strict: bool = False) -> bool:
     """ "1 gram" for a key of 330 mg/mL is right only if the label proves that one container holds 1 gram in total.
 
     Two proofs are needed. The label says so: "1 gram per vial", "vial containing 1 gram". And it fits the key: the key gives the same amount
     (150 mg/5 mL, 5 g/5 g), or the label's mixing table prints the key's concentration beside a volume that multiplies up to the amount.
     """
+    if not strict and said.per_unit == "each" and said.per_value in (None, 1):
+        said = Quantity(said.value, said.unit)  # "10 mg/vial"
     if said.per_unit or not key.per_unit or lookup(key.unit).dimension != "mass" or lookup(said.unit).dimension != "mass":
         return False
 
@@ -90,18 +100,55 @@ def _container_holds(text: str, mentions: list[Mention], key: Quantity, said: Qu
     for c in mentions:
         if not (c.quantity.per_unit in ("mL", "L") and equivalent(c.quantity, key)):
             continue
+        # "Transfer 5 mL to the vial ... a solution yielding 2 mg/mL": the added volume and the result stand in one sentence.
+        begin = max((m.end() for m in _SENTENCE.finditer(text, 0, c.start)), default=0)
+        added = [m.quantity for m in mentions if begin <= m.start < c.start and lookup(m.quantity.unit).dimension == "volume" and not m.quantity.per_unit]
+        if not strict and len(added) == 1 and re.search(r"\bvials?\b", text[begin:c.start], re.IGNORECASE) and _multiplies(c.quantity, added[0], amount):
+            return True
         near = [m for m in mentions if m is not c and m.quantity.per_unit is None and abs(m.start - c.start) <= MIX_NEAR]
         volumes = [m.quantity for m in near if lookup(m.quantity.unit).dimension == "volume"]
         if not any(m in near for m in same):
             continue
-        per_ml = grams(c.quantity) / ((c.quantity.per_value or 1) * lookup(c.quantity.per_unit).factor)
-        for v in volumes:
-            if abs(per_ml * v.value * lookup(v.unit).factor - amount) <= MIX_TOLERANCE * amount:
+        if any(_multiplies(c.quantity, v, amount) for v in volumes):
+            return True
+    return False
+
+
+def _multiplies(concentration: Quantity, volume: Quantity, amount: Decimal) -> bool:
+    per_ml = concentration.value * lookup(concentration.unit).factor / ((concentration.per_value or 1) * lookup(concentration.per_unit).factor)
+    return abs(per_ml * volume.value * lookup(volume.unit).factor - amount) <= MIX_TOLERANCE * amount
+
+
+def _named(text: str, m: Mention, name: str) -> bool:
+    """The label ties this amount to exactly this name: "clemastine 0.5 mg", "0.7 mg bromfenac free acid", but not "0.67 mg clemastine fumarate"."""
+    words = r"\W+".join(map(re.escape, re.findall(r"[\w-]+", name)))
+    if not words:
+        return False
+    if re.search(rf"(?<![\w-]){words}(?:,?\s+USP)?[\s:,]*$", text[max(0, m.start - 120):m.start], re.IGNORECASE):
+        return True
+    after = re.match(rf"\s*(?:of\s+)?{words}(?:,?\s+USP)?(?![\w-])", text[m.end:m.end + 120], re.IGNORECASE)
+    return bool(after and _NAME_ENDS.match(text, m.end + after.end()))
+
+
+def _other_form(text: str, mentions: list[Mention], names: list[str], key: Quantity, name: str, said: Quantity) -> bool:
+    """The key gives the salt and the record the base, or the reverse. Right only if the label equates the two amounts and ties the record's to its name.
+
+    "clemastine 0.5 mg (present as clemastine fumarate 0.67 mg)" proves clemastine 0.5 mg, not clemastine fumarate 0.5 mg.
+    """
+    def is_said(m: Mention) -> bool:
+        return equivalent(m.quantity, said) and _named(text, m, name)
+
+    for a, b in pairwise(m for m in mentions if lookup(m.quantity.unit).dimension != "volume"):
+        between = text[a.end:b.start]
+        if len(between) > SALT_GAP or _SENTENCE.search(between) or not _SALT_LINK.search(between):
+            continue
+        for mine, other in ((a, b), (b, a)):
+            if is_said(mine) and equivalent(other.quantity, key) and any(_named(text, other, n) for n in names):
                 return True
     return False
 
 
-def _score_strengths(gold: list[dict], x: Extraction, text: str, forms: list[str]) -> list[Item]:
+def _score_strengths(gold: list[dict], x: Extraction, text: str, forms: list[str], strict: bool = False) -> list[Item]:
     items: list[Item] = []
     found = find_quantities(text)
     # A liquid is sold by its concentration, so 10 mg for 10 mg/mL stays an error even if the vial does hold 10 mg.
@@ -124,7 +171,9 @@ def _score_strengths(gold: list[dict], x: Extraction, text: str, forms: list[str
     for names, q in keys:
         label = f"{names[0]} {q}"
         mine = [p for p in open_preds if _same_ingredient(p[0], names) and p[1] and q]
-        hit = next((p for p in mine if equivalent(p[1], q)), None) or next((p for p in mine if dry and _container_holds(text, found, q, p[1])), None)
+        hit = next((p for p in mine if equivalent(p[1], q)), None) or next(
+            (p for p in mine if (dry and _container_holds(text, found, q, p[1], strict)) or
+             (not strict and _other_form(text, found, names, q, p[0], p[1]))), None)
         if hit:
             open_preds.remove(hit)
             items.append(Item("ingredient_strength", CORRECT, label, hit[2]))
@@ -135,7 +184,10 @@ def _score_strengths(gold: list[dict], x: Extraction, text: str, forms: list[str
         near = next((p for p in open_preds if _same_ingredient(p[0], names)), None)
         if near:
             open_preds.remove(near)
-            items.append(Item("ingredient_strength", _strength_error(q, near[1]), label, near[2]))
+            status = _strength_error(q, near[1])
+            if not strict and status == VALUE_ERROR and q and not in_text(q) and in_text(near[1]):
+                status = UNSETTLED
+            items.append(Item("ingredient_strength", status, label, near[2]))
         elif in_text(q):
             items.append(Item("ingredient_strength", MISSING, label, None))
         else:
@@ -169,6 +221,8 @@ def _score_set(field: str, gold: set[str], pred: set[str], answerable) -> list[I
 
 
 _FORM_MODIFIERS = {"film", "coated", "extended", "delayed", "release", "for", "chewable", "oral"}
+_ROUTE_WORDS = {"intranasal": "nasal"}
+_CROSS_REFERENCE = re.compile(r"[\[(]\s*see\b(?:[^\[\]()]|\([^()]*\))*[\])]", re.IGNORECASE)  # "[see Warnings (5.2)]" is not a contraindication
 _COMPANY = {"inc", "llc", "ltd", "limited", "corp", "corporation", "company", "co", "usa", "pharmaceuticals"}
 
 
@@ -233,7 +287,8 @@ def text_recall(gold: str, quotes: list[str]) -> float | None:
     return sum((want & got).values()) / sum(want.values())
 
 
-def score_document(case: dict, pred: dict | None) -> dict:
+def score_document(case: dict, pred: dict | None, strict: bool = False) -> dict:
+    """strict compares with the key as it was before 2026-12-29: no salts, mixing sentences, unsettled items or cross-references."""
     gold, text = case["gold"], case["text"]
     if pred is None:
         x, report = None, None
@@ -254,7 +309,7 @@ def score_document(case: dict, pred: dict | None) -> dict:
     unusable = x is None
     x = x or Extraction(labeler=None, products=[], boxed_warning=None, contraindications=[], doses=[])
 
-    items = _score_strengths(gold["ingredients"], x, text, gold["dosage_forms"])
+    items = _score_strengths(gold["ingredients"], x, text, gold["dosage_forms"], strict)
     claimed = [n.value for p in x.products for n in p.ndcs]
     text_ndcs = _norm_products(NDC_RE.findall(text) + [n for n in claimed if printed_in_pieces(n, text)])
     items += _score_set("ndc", _norm_products(gold["ndcs"]),
@@ -264,17 +319,19 @@ def score_document(case: dict, pred: dict | None) -> dict:
                            [p.dosage_form.value for p in x.products if p.dosage_form], text,
                            lambda s: _singular(_words(s)) - _FORM_MODIFIERS or _singular(_words(s)))
     items += _score_one_of("route", gold["routes"], [r.value for p in x.products for r in p.routes], text,
-                           lambda s: _words(s) - {"for", "use", "administration", "only"})
+                           lambda s: {w if strict else _ROUTE_WORDS.get(w, w) for w in _words(s)} - {"for", "use", "administration", "only"})
     if gold["boxed_warning"]:
         items.append(Item("boxed_warning", CORRECT if x.boxed_warning else MISSING, "present", None))
     elif x.boxed_warning:
         items.append(Item("boxed_warning", SPURIOUS_UNGROUNDED, None, "present"))
 
-    ci = text_recall(gold["contraindications"], [q.quote for q in x.contraindications])
+    listed = gold["contraindications"] if strict else _CROSS_REFERENCE.sub(" ", gold["contraindications"])
+    ci = text_recall(listed, [q.quote for q in x.contraindications])
     return {
         "doc_id": case["doc_id"], "outcome": outcome, "unusable": unusable, "items": items,
         "contraindications_recall": ci,
         "wrong": any(i.status in WRONG for i in items),
+        "unsettled": any(i.status == UNSETTLED for i in items),
         "omission": any(i.status == MISSING for i in items) or (ci is not None and ci < CI_RECALL_FLOOR),
         "rules": sorted({f.rule for f in report.blocks()}) if report else [],
         "usage": (pred or {}).get("usage") or {}, "latency_ms": (pred or {}).get("latency_ms"),
@@ -291,8 +348,8 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
 
 def _prf(counts: Counter) -> tuple[float | None, float | None, float | None]:
     c = counts[CORRECT]
-    wrong = sum(counts[s] for s in WRONG)
-    missed = counts[MISSING] + counts[UNIT_ERROR] + counts[VALUE_ERROR]
+    wrong = sum(counts[s] for s in WRONG) + counts[UNSETTLED]  # never flatters the model
+    missed = counts[MISSING] + counts[UNIT_ERROR] + counts[VALUE_ERROR] + counts[UNSETTLED]
     p = c / (c + wrong) if c + wrong else None
     r = c / (c + missed) if c + missed else None
     f = 2 * p * r / (p + r) if p and r else (0.0 if p is not None or r is not None else None)
@@ -353,7 +410,9 @@ def score_run(cases: list[dict], preds: dict[str, dict], price: dict | None = No
                         "counts": dict(sorted(counts.items()))}
     recalls = [d["contraindications_recall"] for d in docs if d["contraindications_recall"] is not None]
     silent = sum(d["wrong"] for d in released)
+    unsettled = sum(d["unsettled"] and not d["wrong"] for d in released)
     omitted = sum(d["omission"] and not d["wrong"] for d in released)
+    old = [d for d in (score_document(c, preds.get(c["doc_id"]), strict=True) for c in cases) if d["outcome"].startswith("accepted")]
     rules: Counter = Counter(r for d in dead for r in d["rules"])
     latencies = [d["latency_ms"] for d in docs if d["latency_ms"] is not None]
     usages = [d["usage"] for d in docs if d["usage"]]
@@ -366,6 +425,7 @@ def score_run(cases: list[dict], preds: dict[str, dict], price: dict | None = No
 
     return {
         "ruleset": RULESET_VERSION,
+        "scorer": SCORER_VERSION,
         "documents": n,
         "outcomes": {k: outcomes[k] for k in ("accepted", "accepted_without_doses", "dead_letter", "no_output")},
         "verification": {
@@ -374,10 +434,14 @@ def score_run(cases: list[dict], preds: dict[str, dict], price: dict | None = No
             "silent_wrong_docs": silent,
             "silent_wrong_rate": silent / len(released) if released else None,
             "silent_wrong_ci95": list(wilson(silent, len(released))),
+            "unsettled_docs": unsettled,  # released, and neither right nor wrong until a person reads the label
+            "wrong_or_unsettled_ci95": list(wilson(silent + unsettled, len(released))),
+            "strict": {"silent_wrong_docs": sum(d["wrong"] for d in old), "silent_omission_docs": sum(d["omission"] and not d["wrong"] for d in old),
+                       "silent_wrong_ci95": list(wilson(sum(d["wrong"] for d in old), len(old)))},
             "silent_omission_docs": omitted,
             "silent_omission_rate": omitted / len(released) if released else None,
-            "caught_docs": sum(d["wrong"] or d["omission"] or d["unusable"] for d in dead),
-            "false_alarm_docs": sum(not (d["wrong"] or d["omission"] or d["unusable"]) for d in dead),
+            "caught_docs": sum(d["wrong"] or d["unsettled"] or d["omission"] or d["unusable"] for d in dead),
+            "false_alarm_docs": sum(not (d["wrong"] or d["unsettled"] or d["omission"] or d["unusable"]) for d in dead),
             "blocking_rules": dict(rules.most_common()),
             "errors_by_outcome": {k: dict(v) for k, v in sorted(by_error.items())},
         },
@@ -389,6 +453,6 @@ def score_run(cases: list[dict], preds: dict[str, dict], price: dict | None = No
         "cost_usd": sum(cost_usd(u, price) for u in usages) if price and usages else None,
         "failures": [
             {"doc_id": d["doc_id"], "outcome": d["outcome"], "rules": d["rules"],
-             "errors": [vars(i) for i in d["items"] if i.status in WRONG or i.status == MISSING]}
-            for d in docs if d["wrong"] or d["omission"] or d["outcome"] != "accepted"],
+             "errors": [vars(i) for i in d["items"] if i.status in WRONG or i.status in (MISSING, UNSETTLED)]}
+            for d in docs if d["wrong"] or d["unsettled"] or d["omission"] or d["outcome"] != "accepted"],
     }

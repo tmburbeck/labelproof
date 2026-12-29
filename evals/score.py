@@ -41,7 +41,7 @@ def load_run(path: Path) -> tuple[dict[str, dict], str | None]:
 
 def check_gates(result: dict, gates: dict, baseline: dict | None) -> list[str]:
     v, fails = result["verification"], []
-    if (hi := v["silent_wrong_ci95"][1]) > gates["max_silent_wrong_ci95_upper"]:
+    if (hi := v["wrong_or_unsettled_ci95"][1]) > gates["max_silent_wrong_ci95_upper"]:
         fails.append(f"silent wrong rate may be as high as {hi:.2%} (limit {gates['max_silent_wrong_ci95_upper']:.2%})")
     if (om := v["silent_omission_rate"]) is not None and om > gates["max_silent_omission_rate"]:
         fails.append(f"silent omission rate {om:.2%} (limit {gates['max_silent_omission_rate']:.2%})")
@@ -71,6 +71,8 @@ def matrix(results: dict[str, dict]) -> str:
             ("Accepted WITHOUT DOSES", lambda r: _pct(r["verification"]["without_doses_rate"])),
             ("Silent wrong (95% CI)", lambda r: f"{_pct(r['verification']['silent_wrong_rate'])} "
              f"({_pct(r['verification']['silent_wrong_ci95'][0])}-{_pct(r['verification']['silent_wrong_ci95'][1])})"),
+            ("Unsettled, a person must read", lambda r: str(r["verification"]["unsettled_docs"])),
+            ("Silent wrong, strict old scoring", lambda r: str(r["verification"]["strict"]["silent_wrong_docs"])),
             ("Silent omission", lambda r: _pct(r["verification"]["silent_omission_rate"])),
             ("Errors caught / false alarms", lambda r: f"{r['verification']['caught_docs']} / {r['verification']['false_alarm_docs']}")]
     for f in FIELDS:

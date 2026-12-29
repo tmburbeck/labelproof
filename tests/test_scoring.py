@@ -156,3 +156,52 @@ def test_another_companys_ndc_printed_in_two_pieces_is_not_a_hallucination(case,
     assert "spurious_ungrounded" in statuses(case, good, "ndc")
     case["text"] += "\nCount 5 mg\n71610-\n45 680-45\n"
     assert statuses(case, good, "ndc") == ["correct", "spurious_grounded"]
+
+
+BOTH_FORMS = "Each 5 mL contains clemastine 0.5 mg (present as clemastine fumarate 0.67 mg)."
+SALT_FIRST = "Each mL contains 0.805 mg clemastine sodium (equivalent to 0.7 mg clemastine free acid)."
+
+
+@pytest.mark.parametrize(("key", "name", "said", "line", "ok"), [
+    (("0.67", "mg", "5", "mL"), "clemastine", ("0.5", "mg", "5", "mL"), BOTH_FORMS, True),
+    (("0.5", "mg", "5", "mL"), "clemastine fumarate", ("0.67", "mg", "5", "mL"), BOTH_FORMS, True),
+    (("0.7", "mg", "1", "mL"), "clemastine sodium", ("0.0805", "%", None, None), SALT_FIRST, True),
+    # the amount of one form under the name of the other
+    (("0.67", "mg", "5", "mL"), "clemastine fumarate", ("0.5", "mg", "5", "mL"), BOTH_FORMS, False),
+    (("0.7", "mg", "1", "mL"), "clemastine", ("0.805", "mg", "1", "mL"), SALT_FIRST, False),
+    # two amounts side by side that the label does not equate
+    (("0.67", "mg", "5", "mL"), "clemastine", ("0.5", "mg", "5", "mL"), "Each 5 mL contains clemastine 0.5 mg and clemastine fumarate 0.67 mg.", False)])
+def test_salt_and_base_match_only_when_the_label_equates_them(case, good, key, name, said, line, ok):
+    fields = ("value", "unit", "per_value", "per_unit")
+    case["text"] = line
+    case["gold"]["ingredients"] = [dict(zip(fields, key, strict=True), names=["clemastine", "clemastine fumarate", "clemastine sodium"])]
+    good["products"][0]["ingredients"][0].update(dict(zip(fields, said, strict=True)), name=name)
+    assert (statuses(case, good) == ["correct"]) is ok
+    old = [i.status for i in score_document(case, {"extraction": good}, strict=True)["items"] if i.field == "ingredient_strength"]
+    assert old == ["value_error"]
+
+
+@pytest.mark.parametrize(("volume", "ok"), [("5 mL", True), ("10 mL", False)])
+def test_a_vial_matches_the_mixed_liquid_when_the_label_gives_the_sum(case, good, volume, ok):
+    case["text"] = f"digoxin 10 mg/vial. Transfer {volume} of Sterile Water to the vial and mix to obtain a solution yielding 2 mg/mL."
+    case["gold"]["dosage_forms"] = ["INJECTION, POWDER, FOR SOLUTION"]
+    case["gold"]["ingredients"][0].update(value="2", unit="mg")
+    good["products"][0]["ingredients"][0].update(value="10", unit="mg", per_value="1", per_unit="each")
+    assert (statuses(case, good) == ["correct"]) is ok
+
+
+def test_a_key_the_label_never_prints_is_unsettled_and_still_counts_at_the_gate(case, good):
+    case["gold"]["ingredients"][0]["value"] = "5"  # the label says 50 mcg/mL
+    assert statuses(case, good) == ["unsettled"]
+    r = score_run([case], {"d1": {"extraction": good}})
+    v = r["verification"]
+    assert (v["silent_wrong_docs"], v["unsettled_docs"], v["strict"]["silent_wrong_docs"]) == (0, 1, 1)
+    assert v["wrong_or_unsettled_ci95"][0] > 0 and r["fields"]["ingredient_strength"]["f1"] == 0
+    good["products"][0]["ingredients"][0]["value"] = "777"  # printed nowhere either
+    assert statuses(case, good) == ["value_error"]
+
+
+def test_cross_references_are_not_contraindications(case, good):
+    case["gold"]["contraindications"] += " [see Warnings and Precautions ( 5.2 ) and Adverse Reactions ( 6.2 )]"
+    assert score_document(case, {"extraction": good})["contraindications_recall"] == 1
+    assert score_document(case, {"extraction": good}, strict=True)["contraindications_recall"] < 1

@@ -15,7 +15,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 |---|---|---|
 | Tests | `uv run pytest -q` | All pass, **0 skipped** |
 | Lint | `uv run ruff check .` | `All checks passed!` |
-| Guardrails | `uv run python evals/fault_injection.py --cases data/dev/cases.jsonl` | Exit 0 |
+| Guardrails | `uv run python evals/fault_injection.py --cases data/dev/cases.jsonl` | Every must-catch fault caught; blocked correct records explained |
 | Docs | Compare rule tables with `guardrails.py` | Same rules and severities |
 
 ## Phase 0: Verification core
@@ -110,8 +110,8 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-4.1 | `wrong_fact_real_quote` fault | Catch rate above 0 of 16; false alarms still 0 | ⚠️ caught, but more false alarms |
-| QA-4.2 | `product_omitted` fault | Catch rate above 0 of 5; false alarms still 0 | ⚠️ caught, but more false alarms |
+| QA-4.1 | `wrong_fact_real_quote` fault | Catch rate above 0 of 16; false alarms still 0 | ❌ caught, but more false alarms |
+| QA-4.2 | `product_omitted` fault | Catch rate above 0 of 5; false alarms still 0 | ❌ caught, but more false alarms |
 | QA-4.3 | Remove one row from an extracted table | Blocked | ⬜ |
 | QA-4.4 | Plant 3 wrong records among 50 accepted for review | Reviewer finds all 3 | ⬜ |
 

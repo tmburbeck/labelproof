@@ -36,7 +36,7 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 
 - **Doses.** The official data has no answers for them. They are checked against the text by rules, but not scored. A dose list holds at most 10 doses,
   and nothing checks that it is complete.
-- **Some released records have no doses at all.** On 50 fresh labels, 13 were released that way against 19 in full. Each one says
+- **Some released records have no doses at all.** On 50 fresh labels, 12 were released that way against 19 in full. Each one says
   "DOSES MISSING" inside the record. They are never counted in the accept rate.
 - **How common each kind of label is.** The labels are balanced by dosage form and label format, not drawn in proportion to the market.
   Rates here are not rates for all FDA labels.
@@ -49,12 +49,13 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 - **Correct records are also blocked.** 89 of 500 perfect test records went to a person, mostly because the strength is not in the text
   in a comparable form.
 
-These figures are for ruleset 1.10.0. A free model has made a real mistake that passed the rules of the day: 1 wrong value in 20 accepted fresh labels.
+These figures are for ruleset 1.12.0. A free model has made a real mistake that passed the rules of the day: 1 wrong value in 20 accepted fresh labels.
 A new rule blocks that one. The next unseen kind may pass too.
 
 ## How far to trust the evaluation
 
 - The same author wrote the rules and the injected faults, and reviewed the released records by eye. Nobody independent or medically trained has.
+- The test labels are meant to be seen as totals only. On 2026-12-29 the assistant saw why about 40 of them were blocked (bug 57). No rule was changed because of it.
 - One rule, UNIT-03, was adjusted four times with the test totals in view, so for that rule the test split is not untouched.
 - Results describe small, compressed open models on one computer. They say little about larger or paid models.
 - Scoring is lenient on some names and forms. The [scoring rules](architecture/GUARDRAILS-SPEC.md) list each case.

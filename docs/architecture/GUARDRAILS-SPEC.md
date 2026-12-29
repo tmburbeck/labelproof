@@ -1,6 +1,6 @@
 # Guardrails and scoring specification
 
-Ruleset 1.10.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
+Ruleset 1.12.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
 
 ## What this layer proves
 
@@ -37,6 +37,7 @@ The model is never asked how confident it is. "Low confidence" means a named rul
 | CIT-01 | block | The quote is not in the source |
 | CIT-02 | block | The quote starts or ends inside a number or word: `5 mg` taken from `2.5 mg` |
 | CIT-03 | block | The value's words are not in its quote, or an ingredient is not named in the document |
+| CIT-05 | warn | An NDC is printed in two pieces, broken across a table column: `71610-` on one line and `680-45` within the next 120 characters, with no other open prefix between |
 | CIT-04 | warn | The quote for a name, company, dosage form or route differs from the source only in capital letters |
 
 **Matching.** One full stop after the last word of a quote is ignored, because models add it to `None`. Try the exact text, then compare after undoing extraction typography: whitespace runs, soft
@@ -105,6 +106,9 @@ converting existing codes by adding leading zeros. NDC-01 checks form only; CIT-
 | COV-01 | block | The source has a boxed warning or contraindications section, or the page has a drawn warning box, and nothing was extracted |
 | COV-02 | block below 80%, warn below 95% | Quotes cover too little of the contraindications section. References such as `[see Warnings (5.7)]` are not counted |
 | COV-03 | block | No product, or a product without an active ingredient |
+| TAB-01 | block | How Supplied prints a code next to another product's strength and not next to its own. Used when every product in the record has a code. The strengths before and after the code both count as next to it |
+| STR-04 | block | An ingredient is not in the label's title, which names the active ingredients. Skipped when the text has no DailyMed title line |
+| COV-07 | warn | How Supplied lists a package size that the record lacks, for a product the record has |
 | COV-06 | block | One product lists the same ingredient and strength twice: a second strength was probably misread, such as a 10 g vial given as another 1 g |
 | COV-05 | block | No dose was extracted, but the dosage section prints an amount with a unit, or no dosage section was found. An empty list therefore means "the label prints none" |
 | COV-04 | block | How Supplied or the package label lists an NDC product code that was not extracted |
@@ -262,16 +266,16 @@ The five accepted labels with a scored problem, read by hand by the author of th
 | Lokelma | `5 g per packet`, as the label says; the key says 5 g/5 g | A difference in notation |
 | Carboprost | All 3 contraindications found; the key files the Warnings section under the same heading | An error in the key |
 
-**After this run** the rules became 1.10.0: Oxytrol is blocked, and a record that fails only on doses is released without them. Replayed on the
+**After this run** the rules became 1.12.0: Oxytrol is blocked, and a record that fails only on doses is released without them. Replayed on the
 same stored answers:
 
 | | Fresh labels | Tuning labels |
 |---|---|---|
-| Accepted in full | 19 of 50 (38%) | 22 of 50 (44%) |
-| Accepted **without doses** | 13 of 50 (26%) | 9 of 50 (18%) |
-| Held back | 18 of 50 (36%) | 19 of 50 (38%) |
-| Released with a value the scorer calls wrong | 0 of 32; 95% interval 0% to 10.7% | 0 of 31 |
-| Released with a scored omission | 3 of 32 | 4 of 31 |
+| Accepted in full | 19 of 50 (38%) | 24 of 50 (48%) |
+| Accepted **without doses** | 12 of 50 (24%) | 9 of 50 (18%) |
+| Held back | 19 of 50 (38%) | 17 of 50 (34%) |
+| Released with a value the scorer calls wrong | 0 of 31; 95% interval 0% to 11.0% | 0 of 33 |
+| Released with a scored omission | 3 of 31 | 5 of 33 |
 
 Three of the fresh labels, Lokelma and two vials of powder, counted as wrong until the scorer learned what a vial holds (section 4). The rule
 was written after seeing them, so the zero is partly by design; the next draw is the test.
@@ -286,6 +290,16 @@ cefazolin as a 1 gram vial and a 10 gram bulk vial, and the record gave 1 gram f
 So 1 of the 47 undamaged records was wrong. **The reviewer was the assistant that wrote the rules,** not an independent or medically trained person,
 so this is weaker evidence than a review by someone else. It knew that 3 errors were planted and what kinds the script makes.
 
+### Table rows and inactive ingredients
+
+Tried on the 99 stored development answers, all from the free model:
+
+- **TAB-01** raised one flag, and it was right: the record gave prednisone 1 mg to a code that the label sells as 5 mg. Only 3 records pair codes
+  with strengths at all, so this is thin evidence. When the codes of two rows were swapped in those 3, two were blocked. The third label,
+  azithromycin, prints the total in each bottle, not the strength, so nothing on the row can be compared.
+- **STR-04**: 135 of the 136 active ingredients in the key are named in the label's title. Of 26 inactive ingredients that the model had
+  listed as active, 25 are not. The 136th is the water in a product with no active ingredient.
+
 ## 6. Known gaps
 
 | Gap | Seen on | Plan |
@@ -295,5 +309,6 @@ so this is weaker evidence than a review by someone else. It knew that 3 errors 
 | Omitted strength when every product code is present | Fault injection, 0 of 87 | 4.4 |
 | Boxed warning with neither a marker in the text nor a drawn box | 1 of 144 boxed test labels | Accepted |
 | Contraindications section with no heading found | 14 of 473 test labels, 1 of 48 dev | Same |
-| Units inherited down a table column, such as `Dose (mcg)` | Digoxin label | 4.3 |
-| Table rows dropped | Not yet tested | 4.3 |
+| Units inherited down a table column, such as `Dose (mcg)` | Digoxin label | Accepted: the record is held back, not released wrong |
+| A dose dropped from a dosing table | Not detected | Accepted |
+| A wrong code and strength pair in a table that prints only bottle totals | Azithromycin | Accepted |

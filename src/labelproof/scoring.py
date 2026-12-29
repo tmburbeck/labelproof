@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from .guardrails import RULESET_VERSION, Verdict, _words, verify
 from .models import Extraction
-from .ndc import NDC_RE, product_ndc
+from .ndc import NDC_RE, printed_in_pieces, product_ndc
 from .units import Mention, Quantity, UnitError, equivalent, find_quantities, lookup, parse_number
 
 CORRECT = "correct"
@@ -255,9 +255,10 @@ def score_document(case: dict, pred: dict | None) -> dict:
     x = x or Extraction(labeler=None, products=[], boxed_warning=None, contraindications=[], doses=[])
 
     items = _score_strengths(gold["ingredients"], x, text, gold["dosage_forms"])
-    text_ndcs = _norm_products(NDC_RE.findall(text))
+    claimed = [n.value for p in x.products for n in p.ndcs]
+    text_ndcs = _norm_products(NDC_RE.findall(text) + [n for n in claimed if printed_in_pieces(n, text)])
     items += _score_set("ndc", _norm_products(gold["ndcs"]),
-                        _norm_products(n.value for p in x.products for n in p.ndcs), text_ndcs.__contains__)
+                        _norm_products(claimed), text_ndcs.__contains__)
     items += _score_labeler(gold["labeler"], x.labeler.value if x.labeler else None, text)
     items += _score_one_of("dosage_form", gold["dosage_forms"],
                            [p.dosage_form.value for p in x.products if p.dosage_form], text,

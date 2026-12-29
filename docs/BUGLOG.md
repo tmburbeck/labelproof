@@ -140,6 +140,10 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 51 | A record with an empty dose list was fully accepted, though the label gives doses: fentanyl injection was one of 2 in 20 | **Escape** | Building `accepted_without_doses` |
 | 52 | The scorer called `5 g per packet`, `1 gram vial` and `150 mg vial` wrong, because the key gives 5 g/5 g, 330 mg/mL and 150 mg/5 mL. The first fix also forgave `10 mg` for a 10 mg/mL liquid | Benchmark | 50 fresh labels; the second part by replaying old runs |
 | 53 | A 10 gram bulk vial was released as a second 1 gram vial. The key does not list the bulk vial, so the score did not see it either | **Escape** | Review by eye (4.4) |
+| 54 | A correct NDC was blocked as a false quote when a table column broke it in two, `71610-` and `680-45` | False alarm | Reading dead letters |
+| 55 | The first version of the table rule compared a code only with its own line. It caught 0 of 3 swapped rows on real labels, which print the strength above the code | Check that missed | Swapping rows in real records |
+| 56 | The first version of the inactive-ingredient rule blocked fosaprepitant and valacyclovir, whose keys name aprepitant and acyclovir | False alarm | Checking against the key |
+| 57 | While updating the figures, the assistant printed a report with the reasons for about 40 blocked **test** labels. The rule is totals only | Process | Noticed at once |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -162,6 +166,10 @@ blocks below 80% and leaves out cross-references. **44.** Rule COV-04. **45.** T
 **51.** Rule COV-05. Test: `test_no_doses_is_accepted_only_when_the_dosage_section_prints_none`.
 **52.** The label must prove what the container holds, and only for dry products. Test: `test_a_vial_strength_counts_only_when_the_label_proves_what_the_vial_holds`.
 **53.** Rule COV-06. Test: `test_the_same_strength_twice_on_one_product_is_a_misreading`.
+**54.** Warning CIT-05. Test: `test_an_ndc_broken_across_a_table_column_is_accepted_with_a_warning`.
+**55.** The strengths printed before and after a code are compared, however many lines away. Test: `test_a_code_paired_with_another_rows_strength_is_blocked`.
+**56.** Part of a word in the title is enough. Test: `test_an_inactive_ingredient_listed_as_active_is_blocked`.
+**57.** The stored report was cut down to totals. Rules TAB-01 and STR-04 were written before it was seen, and later rules use development labels only.
 Bugs 42 to 44 were in the rules all along. Earlier runs accepted too few labels to show them.
 
 ## Open

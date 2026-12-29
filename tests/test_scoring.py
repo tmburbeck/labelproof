@@ -149,3 +149,10 @@ def test_a_vial_strength_counts_only_when_the_label_proves_what_the_vial_holds(c
     assert (statuses(case, good) == ["correct"]) is ok
     case["gold"]["dosage_forms"] = ["INJECTION, SOLUTION"]  # a liquid is sold by its concentration
     assert statuses(case, good) != ["correct"]
+
+
+def test_another_companys_ndc_printed_in_two_pieces_is_not_a_hallucination(case, good):
+    good["products"][0]["ndcs"].append({"value": "71610-680-45", "quote": "71610-680-45"})
+    assert "spurious_ungrounded" in statuses(case, good, "ndc")
+    case["text"] += "\nCount 5 mg\n71610-\n45 680-45\n"
+    assert statuses(case, good, "ndc") == ["correct", "spurious_grounded"]

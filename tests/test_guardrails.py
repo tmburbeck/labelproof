@@ -280,3 +280,67 @@ def test_no_doses_is_accepted_only_when_the_dosage_section_prints_none(good, tex
 def test_the_same_strength_twice_on_one_product_is_a_misreading(good, text):
     good["products"][0]["ingredients"].append(copy.deepcopy(ing(good)))
     assert "COV-06" in {f.rule for f in verify(good, text).blocks()}
+
+
+@pytest.mark.parametrize(("table", "ok"), [
+    ("Count 5 mg 10 mg\n71610-\n-\n45 680-45\n", True), ("15 gram NDC 71610-\ntubes 680-45\n", True),
+    ("Count 5 mg 10 mg\n71610-\n-\n45 680-46\n", False),             # another package code
+    ("NDC 71610-\n51407-\n680-45\n", False), ("680-45\n", False),    # another company's prefix is nearer, or there is none
+    ("NDC 71610-\n" + "filler words " * 20 + "680-45\n", False), ("NDC 71610-\n1680-45\n", False)])
+def test_an_ndc_broken_across_a_table_column_is_accepted_with_a_warning(table, ok, good, text):
+    good["products"][0]["ndcs"].append({"value": "71610-680-45", "quote": "71610-680-45"})
+    r = verify(good, text + "\n" + table)
+    assert ("CIT-05" in {f.rule for f in r.findings}, "CIT-01" in {f.rule for f in r.blocks()}) == (ok, not ok)
+
+
+def _two_products(good, strengths, per_value=None, per_unit=None):
+    """The good product, once with each strength and its own code."""
+    out = []
+    for value, code in strengths:
+        p = copy.deepcopy(good["products"][0])
+        p["ingredients"][0] |= {"value": value, "unit": "mg", "per_value": per_value, "per_unit": per_unit}
+        p["ndcs"] = [{"value": code, "quote": code}]
+        out.append(p)
+    good["products"] = out
+
+
+@pytest.mark.parametrize("layout", [
+    "5 mg white round NDC 11111-222-01\n10 mg blue oval NDC 11111-333-01\n",
+    "5 mg tablets: white, round\nBottles of 60:\nNDC 11111-222-01\n10 mg tablets: blue\nBottles of 60:\nNDC 11111-333-01\n",
+    "NDC 11111-222-01 5 mg\nNDC 11111-333-01 10 mg\n"])
+def test_a_code_paired_with_another_rows_strength_is_blocked(layout, good, text):
+    for codes, blocked in ((("11111-222-01", "11111-333-01"), False), (("11111-333-01", "11111-222-01"), True)):
+        _two_products(good, zip(("5", "10"), codes))
+        assert ("TAB-01" in {f.rule for f in verify(good, text + "\nHOW SUPPLIED\n" + layout).blocks()}) == blocked
+
+
+def test_the_contents_of_a_vial_are_not_another_products_concentration(good, text):
+    _two_products(good, (("1", "11111-222-01"), ("10", "11111-333-01")), "1", "mL")
+    table = "\nHOW SUPPLIED\n10 mg/10 mL vial NDC 11111-222-01\n10 mg vial NDC 11111-222-01\n10 mg/mL vial NDC 11111-333-01\n"
+    assert "TAB-01" not in {f.rule for f in verify(good, text + table).findings}
+
+
+def test_a_table_with_the_strengths_across_the_top_proves_no_pairing(good, text):
+    for codes in (("11111-222-01", "11111-333-01"), ("11111-333-01", "11111-222-01")):
+        _two_products(good, zip(("5", "10"), codes))
+        assert "TAB-01" not in {f.rule for f in verify(good, text + "\nHOW SUPPLIED\nCount 5 mg 10 mg\n30 11111-222-01 11111-333-01\n").findings}
+
+
+def test_a_dropped_table_row_is_blocked_for_a_product_and_warned_for_a_package_size(good, text):
+    _two_products(good, (("5", "11111-222-01"), ("10", "11111-333-01")))
+    text = text.replace(" NDC 12345-678-90", "") + "\nHOW SUPPLIED\n5 mg NDC 11111-222-01\n5 mg NDC 11111-222-05\n10 mg NDC 11111-333-01\n"
+    whole = verify(good, text)
+    assert "COV-04" not in {f.rule for f in whole.blocks()} and "COV-07" in {f.rule for f in whole.findings} - {f.rule for f in whole.blocks()}
+    good["products"].pop()
+    assert "COV-04" in {f.rule for f in verify(good, text).blocks()}
+
+
+def test_an_inactive_ingredient_listed_as_active_is_blocked(good, text):
+    text = text.replace("Acme Labs Inc.\n", "Acme Labs Inc.\n----------\n", 1) + "\nEach mL also contains phenol 5 mg/mL.\n"
+    assert "STR-04" not in {f.rule for f in verify(good, text).findings}
+    prodrug = verify(good, text.replace("ACMEDIG- digoxin", "ACMEDIG- fosdigoxin", 1))
+    assert "STR-04" not in {f.rule for f in prodrug.findings}
+    good["products"][0]["ingredients"].append({"name": "phenol", "value": "5", "unit": "mg", "per_value": "1", "per_unit": "mL",
+                                               "quote": "phenol 5 mg/mL"})
+    assert {f.rule for f in verify(good, text).blocks()} >= {"STR-04"}
+    assert "STR-04" not in {f.rule for f in verify(good, text.replace("----------\n", "")).findings}  # no title line: nothing to compare with

@@ -18,8 +18,8 @@ from pydantic import ValidationError
 
 from .citations import Match, Source, normalise
 from .models import Extraction
-from .ndc import NDC_RE, normalise_ndc, product_ndc
-from .sections import bodies, strength_places
+from .ndc import NDC_RE, normalise_ndc, printed_in_pieces, product_ndc
+from .sections import TITLE_CHARS, bodies, strength_places
 from .units import (
     Mention,
     Quantity,
@@ -32,7 +32,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.10.0"
+RULESET_VERSION = "1.12.0"
 
 
 class Severity(StrEnum):
@@ -329,6 +329,34 @@ class _Checker:
         printed = products([n for a, b in strength_places(text) for n in NDC_RE.findall(text[a:b])])
         if left := printed - products(values):
             self.add("COV-04", "products.ndcs", f"How Supplied or the package label also lists {', '.join(sorted(left)[:6])}")
+        given = {_code(n) for n in values}
+        a, b = bodies(text).get("supplied") or (0, 0)
+        sizes = {n for n in NDC_RE.findall(text[a:b]) if n.count("-") == 2 and _code(n) not in given and products([n]) <= products(values)}
+        if sizes:
+            self.add("COV-07", "products.ndcs", f"package sizes not listed: {', '.join(sorted(sizes)[:6])}", Severity.WARN)
+
+    def table_rows(self, products: list) -> None:
+        """The strengths printed next to a code, before and after it, must include its own. After a swap the first or last row shows it."""
+        held = []
+        for p in products:
+            held.append(set())
+            for g in p.ingredients:
+                with contextlib.suppress(UnitError, ValueError):  # reported elsewhere
+                    held[-1].add(Quantity(parse_number(g.value), g.unit, parse_number(g.per_value) if g.per_value else None, g.per_unit).canonical())
+        if len(products) < 2 or not all(p.ndcs for p in products):
+            return
+        a, b = bodies(self.src.text).get("supplied") or (0, 0)
+        part, known = self.src.text[a:b], set().union(*held)
+        marks = [(m.start(), _code(m.group())) for m in NDC_RE.finditer(part)]
+        marks += [(m.start, q) for m in find_quantities(part) if (q := m.quantity.canonical()) in known]
+        runs = [(is_code, {v for _, v in run}) for is_code, run in itertools.groupby(sorted(marks, key=lambda m: m[0]), key=lambda m: isinstance(m[1], str))]
+        for i, p in enumerate(products):
+            for j, n in enumerate(p.ndcs):
+                # Runs alternate between codes and amounts, so the runs on both sides of a code are the amounts next to it.
+                near = [set().union(*(amounts for _, amounts in (*runs[max(0, k - 1):k], *runs[k + 1:k + 2])))
+                        for k, (is_code, codes) in enumerate(runs) if is_code and _code(n.value) in codes]
+                if near and all(x and not x & held[i] for x in near):
+                    self.add("TAB-01", f"products[{i}].ndcs[{j}]", f"How Supplied prints {n.value} next to another product's strength, not next to its own")
 
     def dose_coverage(self, found: int) -> None:
         """An empty list must mean that the label prints no dose, not that the model gave none."""
@@ -339,6 +367,17 @@ class _Checker:
             self.add("COV-05", "doses", "no dose extracted, and no dosage section found to confirm that there is none")
         elif amounts := [str(m.quantity) for m in find_quantities(self.src.text[slice(*span)]) if lookup(m.quantity.unit).dimension != "percent"]:
             self.add("COV-05", "doses", f"no dose extracted, but the dosage section prints {', '.join(dict.fromkeys(amounts[:6]))}")
+
+
+def _code(ndc: str) -> str:
+    try:
+        return normalise_ndc(ndc)
+    except ValueError:
+        return ndc
+
+
+def _name_words(s: str) -> set[str]:
+    return set(re.findall(r"[a-z]{4,}", s.lower()))  # not "20" or "usp", which many names share
 
 
 def _words(s: str, *, join_hyphens: bool = False) -> set[str]:
@@ -381,6 +420,8 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
 
     if x.labeler:
         c.cited_text("labeler", x.labeler.value, x.labeler.quote)
+    head, line, _ = source_text.partition("----------")  # DailyMed prints "BRAND- active ingredients form", the company, then a line
+    title = head.lower() if line and len(head) <= TITLE_CHARS else ""
     if not x.products:
         c.add("COV-03", "products", "no products extracted")
     for i, p in enumerate(x.products):
@@ -392,7 +433,10 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
             c.cited_text(f"{base}.routes[{j}]", r.value, r.quote)
         for j, n in enumerate(p.ndcs):
             path = f"{base}.ndcs[{j}]"
-            c.cited_text(path, n.value, n.quote)
+            if n.quote == n.value and printed_in_pieces(n.value, source_text):
+                c.add("CIT-05", path, f"{n.value} is printed in two pieces, broken across a table column", Severity.WARN)
+            else:
+                c.cited_text(path, n.value, n.quote)
             try:
                 normalise_ndc(n.value)
             except ValueError as e:
@@ -417,8 +461,11 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
                 pass  # already reported by UNIT-01
             if not _words(g.name) <= _words(source_text):
                 c.add("CIT-03", path, f"ingredient {g.name!r} is not named in the source")
+            elif title and not any(w in title for w in _name_words(g.name)):  # part of a word is enough: aprepitant in fosaprepitant
+                c.add("STR-04", path, f"{g.name!r} is not in the label's title, which names the active ingredients: it is probably an inactive one")
 
     c.ndc_coverage([n.value for p in x.products for n in p.ndcs])
+    c.table_rows(x.products)
     c.dose_coverage(len(x.doses))
     for i, d in enumerate(x.doses):
         path = f"doses[{i}]"

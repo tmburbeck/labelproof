@@ -56,3 +56,9 @@ def test_a_time_printed_just_outside_the_quote_is_kept(x, text):
     d = x.doses[0]
     d.quote, d.low, d.high, d.unit, d.per_unit = "up to 77 mg", "77", None, "mg", "day"
     assert repair(x, text + "\nTake up to 77 mg/day.") == [] and d.per_unit == "day"
+
+
+def test_a_range_with_equal_ends_is_one_amount(x, text):
+    d = x.doses[0]
+    d.quote, d.low, d.high, d.unit, d.per_unit = "one 5 mg tablet two to three times a day", "5", "5", "mg", None
+    assert "FIX-04" in [n.rule for n in repair(x, text)] and d.high is None

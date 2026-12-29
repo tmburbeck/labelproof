@@ -63,6 +63,18 @@ prints how many there are. Never use such a record as if it were complete. Its `
 A letter is settled with `requeue`, `discard`, or `correct --file fixed.json`, each with `--by` and `--note`. `letters payload 1` prints the
 record to edit. A correction has to pass the same rules as the model.
 
+## Weekly review
+
+Look at a random sample of released records. No rule can see every mistake.
+
+```powershell
+uv run python evals/review.py sheet --cases data/dev/pdf-cases.jsonl --run runs/dev-4b.jsonl --size 20 --seed 2027-W01 --plant 3 --out runs/review
+uv run python evals/review.py check --out runs/review --found 3,17
+```
+
+`sheet.md` shows each value beside the label. Write down the numbers of the wrong records first, then run `check`: it tells you which of the three
+planted errors you found, and any other number you gave may be a real mistake.
+
 ## Cost
 
 A run with no budget refuses to start if a paid API key is set, and only accepts a model server on the same computer. `--claude MODEL` uses a

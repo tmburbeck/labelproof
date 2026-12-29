@@ -275,3 +275,8 @@ def test_no_doses_is_accepted_only_when_the_dosage_section_prints_none(good, tex
     assert "COV-05" not in rules(good, page)
     assert "COV-05" in rules(good, page.replace("a thin film", "2 g"))
     assert "COV-05" in rules(good, page.replace("DOSAGE AND ADMINISTRATION", "HOW TO USE"))
+
+
+def test_the_same_strength_twice_on_one_product_is_a_misreading(good, text):
+    good["products"][0]["ingredients"].append(copy.deepcopy(ing(good)))
+    assert "COV-06" in {f.rule for f in verify(good, text).blocks()}

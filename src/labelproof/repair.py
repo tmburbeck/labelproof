@@ -67,6 +67,9 @@ def repair(x: Extraction, text: str, drawn_boxes: list[str] | None = None) -> li
                 g.per_value, g.per_unit = per
                 note("FIX-01", f"products[{i}].ingredients[{j}]", f"denominator {per[0] or ''}{per[1]} taken from the quote")
     for i, d in enumerate(x.doses):
+        if d.high is not None and d.high == d.low:  # "one 5 mg tablet two to three times a day"
+            d.high = None
+            note("FIX-04", f"doses[{i}]", f"a range from {d.low} to {d.low} is one amount")
         if d.per_unit is None and (per := _printed_denominator([v for v in (d.low, d.high) if v], d.unit, d.quote)) and per[0] in (None, "1"):
             d.per_unit = per[1]
             note("FIX-01", f"doses[{i}]", f"denominator {per[1]} taken from the quote")

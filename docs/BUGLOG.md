@@ -139,6 +139,7 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 50 | The planted error "product left out" left the product's code on another product, which no real omission does, so rule COV-04 could never catch it | Test | 0 of 8 after the rule was added |
 | 51 | A record with an empty dose list was fully accepted, though the label gives doses: fentanyl injection was one of 2 in 20 | **Escape** | Building `accepted_without_doses` |
 | 52 | The scorer called `5 g per packet`, `1 gram vial` and `150 mg vial` wrong, because the key gives 5 g/5 g, 330 mg/mL and 150 mg/5 mL. The first fix also forgave `10 mg` for a 10 mg/mL liquid | Benchmark | 50 fresh labels; the second part by replaying old runs |
+| 53 | A 10 gram bulk vial was released as a second 1 gram vial. The key does not list the bulk vial, so the score did not see it either | **Escape** | Review by eye (4.4) |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -160,6 +161,7 @@ blocks below 80% and leaves out cross-references. **44.** Rule COV-04. **45.** T
 **50.** The fault now removes the code too. The old fault is kept under its true name, `strength_omitted`, and is still never caught.
 **51.** Rule COV-05. Test: `test_no_doses_is_accepted_only_when_the_dosage_section_prints_none`.
 **52.** The label must prove what the container holds, and only for dry products. Test: `test_a_vial_strength_counts_only_when_the_label_proves_what_the_vial_holds`.
+**53.** Rule COV-06. Test: `test_the_same_strength_twice_on_one_product_is_a_misreading`.
 Bugs 42 to 44 were in the rules all along. Earlier runs accepted too few labels to show them.
 
 ## Open

@@ -1,6 +1,6 @@
 # Guardrails and scoring specification
 
-Ruleset 1.9.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
+Ruleset 1.10.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
 
 ## What this layer proves
 
@@ -105,19 +105,21 @@ converting existing codes by adding leading zeros. NDC-01 checks form only; CIT-
 | COV-01 | block | The source has a boxed warning or contraindications section, or the page has a drawn warning box, and nothing was extracted |
 | COV-02 | block below 80%, warn below 95% | Quotes cover too little of the contraindications section. References such as `[see Warnings (5.7)]` are not counted |
 | COV-03 | block | No product, or a product without an active ingredient |
+| COV-06 | block | One product lists the same ingredient and strength twice: a second strength was probably misread, such as a 10 g vial given as another 1 g |
 | COV-05 | block | No dose was extracted, but the dosage section prints an amount with a unit, or no dosage section was found. An empty list therefore means "the label prints none" |
 | COV-04 | block | How Supplied or the package label lists an NDC product code that was not extracted |
 
 Citation rules cannot see omissions, because a missing item has no quote to check. COV rules exist for that.
 
 ### Repairs
-Before the check, `repair.py` corrects three things the model often gets wrong, using only what the label prints. Each repair is stored as a
+Before the check, `repair.py` corrects four things the model often gets wrong, using only what the label prints. Each repair is stored as a
 warning, the model's own answer stays in `pipeline.model_calls`, and the repaired record goes through every rule above.
 
 | Rule | Severity | What was changed |
 |---|---|---|
 | FIX-01 | warn | A denominator was added, because the quote prints exactly one for that number: `5 mg/kg` |
 | FIX-02 | warn | The model gave no boxed warning, so it was taken from the box drawn on the page |
+| FIX-04 | warn | A dose range with equal ends became one amount: `5 to 5 mg` is 5 mg |
 | FIX-03 | warn | "Per day", "per week" or "per hour" was removed from a dose, because the label does not print it: `2.5 mg twice daily` is 2.5 mg, not 2.5 mg/day. Only when the rules block the dose with it and pass it without it |
 
 ## 3. Adding or changing a rule
@@ -260,20 +262,29 @@ The five accepted labels with a scored problem, read by hand by the author of th
 | Lokelma | `5 g per packet`, as the label says; the key says 5 g/5 g | A difference in notation |
 | Carboprost | All 3 contraindications found; the key files the Warnings section under the same heading | An error in the key |
 
-**After this run** the rules became 1.9.0: Oxytrol is blocked, and a record that fails only on doses is released without them. Replayed on the
+**After this run** the rules became 1.10.0: Oxytrol is blocked, and a record that fails only on doses is released without them. Replayed on the
 same stored answers:
 
 | | Fresh labels | Tuning labels |
 |---|---|---|
 | Accepted in full | 19 of 50 (38%) | 22 of 50 (44%) |
-| Accepted **without doses** | 14 of 50 (28%) | 9 of 50 (18%) |
-| Held back | 17 of 50 (34%) | 19 of 50 (38%) |
-| Released with a value the scorer calls wrong | 0 of 33; 95% interval 0% to 10.4% | 0 of 31 |
-| Released with a scored omission | 3 of 33 | 4 of 31 |
+| Accepted **without doses** | 13 of 50 (26%) | 9 of 50 (18%) |
+| Held back | 18 of 50 (36%) | 19 of 50 (38%) |
+| Released with a value the scorer calls wrong | 0 of 32; 95% interval 0% to 10.7% | 0 of 31 |
+| Released with a scored omission | 3 of 32 | 4 of 31 |
 
 Three of the fresh labels, Lokelma and two vials of powder, counted as wrong until the scorer learned what a vial holds (section 4). The rule
 was written after seeing them, so the zero is partly by design; the next draw is the test.
 These 50 labels have now been used for development, so the next fair check needs a new draw.
+
+### Review of released records by eye
+
+2026-12-29: 50 of the 64 released development records, drawn at random, 3 of them damaged in ways that pass every rule. The reviewer wrote down the findings
+before opening the list of planted errors. **All 3 were found, and one real error that neither the rules nor the score had seen:** the label sells
+cefazolin as a 1 gram vial and a 10 gram bulk vial, and the record gave 1 gram for both. The key lists only the 1 gram vial. Rule COV-06 now blocks it.
+
+So 1 of the 47 undamaged records was wrong. **The reviewer was the assistant that wrote the rules,** not an independent or medically trained person,
+so this is weaker evidence than a review by someone else. It knew that 3 errors were planted and what kinds the script makes.
 
 ## 6. Known gaps
 

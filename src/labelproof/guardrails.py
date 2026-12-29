@@ -32,7 +32,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.9.0"
+RULESET_VERSION = "1.10.0"
 
 
 class Severity(StrEnum):
@@ -399,6 +399,9 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
                 c.add("NDC-01", path, str(e))
         if not p.ingredients:
             c.add("COV-03", f"{base}.ingredients", "no active ingredient extracted")
+        listed = [(g.name.lower(), g.value, g.unit, g.per_value, g.per_unit) for g in p.ingredients]
+        if twice := next((g for g in listed if listed.count(g) > 1), None):
+            c.add("COV-06", f"{base}.ingredients", f"{twice[0]} {twice[1]} {twice[2]} is listed twice: a second strength was probably misread")
         for j, g in enumerate(p.ingredients):
             path = f"{base}.ingredients[{j}]"
             c.quote(path, g.quote)

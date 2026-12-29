@@ -10,7 +10,11 @@ took 9 minutes, and 500 labels would have taken 78 hours. The benchmark scores *
 
 **How the 150 are chosen.** Sort the test labels by the SHA-256 of `labelproof-5.1:` followed by the label's `doc_id`, and take the first
 150. This was fixed on 2026-12-28, before any model had run on a test label, so nobody can pick easy ones. The size does not change
-after scoring starts. A label that fails or times out counts as a failure and is not replaced.
+after scoring starts. A label that fails or times out counts as a failure and is not replaced. `evals/benchmark_sample.py` makes the choice.
+
+**If the safety stop triggers.** The pipeline halts a run when more than half of the first 50 labels are held back. On development labels 44% were, so
+this can happen by chance. Decided on 2026-12-29, before any result was seen: the stop will be reported, the settings will not change, and the
+remaining labels will still be run, so that all 150 count.
 
 **What it costs.** The target is to show that fewer than 1% of accepted labels contain a wrong value. The sample cannot show that,
 even if it finds no errors:

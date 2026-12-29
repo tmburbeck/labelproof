@@ -145,6 +145,7 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 56 | The first version of the inactive-ingredient rule blocked fosaprepitant and valacyclovir, whose keys name aprepitant and acyclovir | False alarm | Checking against the key |
 | 57 | While updating the figures, the assistant printed a report with the reasons for about 40 blocked **test** labels. The rule is totals only | Process | Noticed at once |
 | 58 | The scorer called 7 of 28 released records wrong, and all 7 say what the label says: base against salt, percent against mg/mL, vial against mixed liquid, one tablet split in two, and one key that is wrong by a factor of ten. Scorer 2 accepts the first kinds when the label proves them and marks the rest unsettled | Benchmark | 50 more unseen labels |
+| 59 | Three of the 150 benchmark labels could not be loaded: the stored benchmark file still held NUL characters. Bug 47 fixed the PDF reader but not the file made before it | Benchmark | Loading the sample, before the run |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -171,6 +172,7 @@ blocks below 80% and leaves out cross-references. **44.** Rule COV-04. **45.** T
 **55.** The strengths printed before and after a code are compared, however many lines away. Test: `test_a_code_paired_with_another_rows_strength_is_blocked`.
 **56.** Part of a word in the title is enough. Test: `test_an_inactive_ingredient_listed_as_active_is_blocked`.
 **57.** The stored report was cut down to totals. Rules TAB-01 and STR-04 were written before it was seen, and later rules use development labels only.
+**59.** The sample script makes the same one-for-one replacement, so the model, the rules and the scorer read the same text. Test: `test_nul_becomes_one_visible_mark_and_nothing_moves`.
 Bugs 42 to 44 were in the rules all along. Earlier runs accepted too few labels to show them.
 
 ## Open

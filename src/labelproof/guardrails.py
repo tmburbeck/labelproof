@@ -19,6 +19,7 @@ from .citations import Match, Source, normalise
 from .models import Extraction
 from .ndc import normalise_ndc
 from .units import (
+    Mention,
     Quantity,
     UnitError,
     check_per_unit,
@@ -28,7 +29,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.2.0"
+RULESET_VERSION = "1.6.0"
 
 
 class Severity(StrEnum):
@@ -69,6 +70,7 @@ class Report:
                 "findings": [asdict(f) for f in self.findings]}
 
 
+CONCENTRATION = {"mL", "L", "g", "mg"}  # denominators of a product; "mg/kg" and "mg/day" are doses
 STRENGTH_DIMENSIONS = {"mass", "activity", "equivalent", "amount", "percent"}
 
 _CI_HEADING = re.compile(r"^[ \t\f]*(?:4[ .]*)?CONTRAINDICATIONS[ \t]*:?[ \t]*$", re.MULTILINE)
@@ -78,6 +80,10 @@ _NEXT_HEADING = re.compile(
     r"|CLINICAL PHARMACOLOGY)[ \t]*:?[ \t]*$", re.MULTILINE)
 # Older labels never say "boxed warning"; the box is only a "WARNING: SUBJECT IN CAPITALS" line.
 _BOXED = re.compile(r"(?i:boxed warning)|^[ \t\f]*WARNINGS?:[ \t]*[A-Z][A-Z ,/()-]{7,}$", re.MULTILINE)
+
+# "Creatinine clearance 70 mL/min" is a fact about the patient's kidneys, not an amount of drug.
+_KIDNEY = re.compile(r"clearance|\bcr\.?cl|\bcl\s?cr|gfr\b", re.IGNORECASE)
+KIDNEY_WORD_WITHIN = 60  # characters before the number
 
 CI_BLOCK_BELOW = Decimal("0.50")
 CI_WARN_BELOW = Decimal("0.80")
@@ -116,7 +122,11 @@ class _Checker:
         return m
 
     def cited_text(self, path: str, value: str, quote: str) -> None:
-        self.quote(path, quote)
+        if self.src.find(quote) is None and self.src.has_in_other_capitals(quote):
+            # No name, form, route or company becomes a different one through its capitals. Every other quote stays exact.
+            self.add("CIT-04", path, f"quote differs from the source in capital letters: {quote[:120]!r}", Severity.WARN)
+        else:
+            self.quote(path, quote)
         words = _words(value)
         # Joined as well as split: "contra-\nindicated" is one word, "BRAND- generic" is two.
         if not words or not words <= _words(quote) | _words(quote, join_hyphens=True):
@@ -151,14 +161,42 @@ class _Checker:
         elif not any(lookup(m.quantity.unit) == lookup(unit) for m in same_number):
             seen = ", ".join(sorted({m.raw_unit for m in same_number}))
             self.add("UNIT-02", path, f"claimed {value} {unit}, but the quote attaches {seen} to {value}")
-        elif not any(same_quantity(m.quantity, claim)
-                     # "500 mg in 100 mL" may be a 500 mg dose, but as a strength it needs the mL.
-                     or (is_dose and m.diluted and same_quantity(Quantity(v, m.quantity.unit), claim))
-                     for m in same_number):
-            seen = ", ".join(sorted({str(m.quantity) for m in same_number}))
-            self.add("UNIT-03", path, f"claimed {claim}, but the quote says {seen}: denominator differs")
+        else:
+            def agrees(m: Mention) -> bool:
+                # "500 mg in 100 mL" may be a 500 mg dose, but as a strength it needs the mL.
+                return same_quantity(m.quantity, claim) or (
+                    is_dose and m.diluted and same_quantity(Quantity(v, m.quantity.unit), claim))
+
+            # Read the amount where the quote stands. Its denominator may be just outside the quote: "Each mL contains | 5 mg",
+            # or "5 mg | /mL". Where a quote stands in several places, any reading may support a claim. But a bare
+            # "5 mg" cannot support a strength of 5 mg if in one of those places the label says 5 mg/mL.
+            places = self.src.places(quote)
+            read = [m for m in self.doc_quantities if m.quantity.value == v and lookup(m.quantity.unit) == lookup(unit)
+                    and any(a <= m.start < b for a, b in places)] or same_number
+            hides = not is_dose and not per_unit and any(m.quantity.per_unit in CONCENTRATION for m in read)
+            if hides or not any(agrees(m) for m in read):
+                says = ", ".join(sorted({str(m.quantity) for m in read}))
+                self.add("UNIT-03", path, f"claimed {claim}, but the label says {says}: denominator differs")
         self.notation(path, quote)
         return v
+
+    def measures_patient(self, path: str, value: str, unit: str, at: Match) -> None:
+        """A body weight or a kidney test result given as a dose. The number and unit are real, the meaning is not."""
+        try:
+            v, u = parse_number(value), lookup(unit)
+        except UnitError:
+            return
+        if u.canonical in ("kg", "lb"):
+            self.add("NUM-04", path, f"{value} {unit} is a body weight, not a dose")
+            return
+        if u.dimension != "volume":
+            return
+        begin = max(0, at.start - KIDNEY_WORD_WITHIN)
+        before = self.src.text[begin:at.end]
+        same = [m for m in find_quantities(before)
+                if begin + m.end > at.start and m.quantity.value == v and lookup(m.quantity.unit) == u]
+        if same and all(m.quantity.per_unit and _KIDNEY.search(before[max(0, m.start - KIDNEY_WORD_WITHIN):m.start]) for m in same):
+            self.add("NUM-04", path, f"{value} {unit} is a kidney test result, not a dose")
 
     def notation(self, path: str, quote: str) -> None:
         """Error-prone notation in the source, and inconsistent stated equivalences."""
@@ -224,10 +262,12 @@ def uncovered(text: str, spans: list[tuple[int, int]]) -> int:
 
 
 def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
-           chunk_spans: list[tuple[int, int]] | None = None, drawn_boxes: list[str] | None = None) -> Report:
+           chunk_spans: list[tuple[int, int]] | None = None, drawn_boxes: list[str] | None = None,
+           conflicts: list[str] | None = None) -> Report:
     """Check an extraction. Never raises on bad model output: every failure becomes a finding.
 
     drawn_boxes holds the text of boxes found as lines on the page (boxes.py), which the text itself does not show.
+    conflicts names the fields on which the parts of a split label disagreed (chunker.merge).
     """
     c = _Checker(source_text)
 
@@ -235,6 +275,8 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
         c.add("ENV-01", "$", f"model stopped with {stop_reason!r}; the output is not complete")
     if chunk_spans is not None and (n := uncovered(source_text, chunk_spans)):
         c.add("ENV-03", "$", f"{n} source characters were never sent to the model")
+    for name in conflicts or []:
+        c.add("ENV-04", name, "parts of the label gave different answers")
     try:
         x = Extraction.model_validate(json.loads(raw) if isinstance(raw, str) else raw)
     except (json.JSONDecodeError, ValidationError, RecursionError) as e:
@@ -277,7 +319,9 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
 
     for i, d in enumerate(x.doses):
         path = f"doses[{i}]"
-        c.quote(path, d.quote)
+        at = c.quote(path, d.quote)
+        for n in {d.low, d.high} - {None} if at else ():
+            c.measures_patient(path, n, d.unit, at)
         per_value = "1" if d.per_unit else None
         low = c.quantity(path, d.low, d.unit, per_value, d.per_unit, d.quote, is_dose=True)
         if d.high is not None:

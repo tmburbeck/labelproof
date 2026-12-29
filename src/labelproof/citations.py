@@ -105,6 +105,22 @@ class Source:
         start, end, clean = nhit
         return Match(self._index[start], self._index[end - 1] + 1, False, clean)
 
+    def places(self, quote: str) -> list[tuple[int, int]]:
+        """Every place the quote stands without cutting a token, as offsets into the original text."""
+        needle, out = normalise(quote)[0].strip(), []
+        at = self._norm.find(needle) if needle else -1
+        while at != -1:
+            end = at + len(needle)
+            if not _cuts_token(self._norm, at, end):
+                out.append((self._index[at], self._index[end - 1] + 1))
+            at = self._norm.find(needle, at + 1)
+        return out
+
+    def has_in_other_capitals(self, quote: str) -> bool:
+        needle = normalise(quote)[0].strip().lower()
+        hit = self._scan(self._norm.lower(), needle) if needle else None
+        return bool(hit and hit[2])
+
     @staticmethod
     def _scan(haystack: str, needle: str) -> tuple[int, int, bool] | None:
         """First occurrence that does not cut a token, else the first occurrence."""

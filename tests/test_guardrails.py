@@ -68,6 +68,59 @@ def test_each_rule_blocks(rule, edit, good, text):
     assert verify(x, text).verdict is Verdict.DEAD_LETTER
 
 
+def test_a_denominator_may_come_first_and_cannot_be_dropped(good, text):
+    line = "Each 5 mL contains digoxin 7 mcg as the base."
+    ing(good).update(quote=line, value="7", per_value="5", per_unit="mL")
+    assert not rules(good, text + "\n" + line)
+    ing(good)["quote"] = "digoxin 7 mcg as the base."  # the label around the quote still says "Each 5 mL"
+    assert not rules(good, text + "\n" + line)
+    ing(good).update(per_value=None, per_unit=None)
+    assert rules(good, text + "\n" + line) == {"UNIT-03"}
+
+
+def test_a_quote_that_stops_before_the_denominator_is_blocked(good, text):
+    ing(good).update(quote="50 mcg", per_value=None, per_unit=None)
+    assert rules(good, text) == {"UNIT-03"}
+
+
+def test_capitals_in_a_name_only_warn_but_stay_exact_elsewhere(good, text):
+    good["labeler"] = {"value": "ACME LABS", "quote": "ACME LABS INC."}
+    r = verify(good, text)
+    assert [f.rule for f in r.findings] == ["CIT-04"] and r.verdict is Verdict.ACCEPTED_WITH_WARNINGS
+    good["labeler"] = {"value": "ACME LAB", "quote": "ACME LAB"}  # still may not cut a word
+    assert "CIT-01" in rules(good, text)
+    good["labeler"] = None
+    ing(good)["quote"] = ing(good)["quote"].upper()
+    assert "CIT-01" in rules(good, text)
+
+
+def test_a_bare_quote_with_two_meanings_cannot_support_a_strength_without_its_denominator(good, text):
+    text += "\nEach mL contains digoxin 7 mcg. Inject 7 mcg once."
+    ing(good).update(quote="7 mcg", value="7", per_value=None, per_unit=None)
+    assert rules(good, text) == {"UNIT-03"}
+    ing(good).update(per_unit="mL")
+    assert not rules(good, text)
+
+
+@pytest.mark.parametrize("line,low,unit,per_unit,blocked", [
+    ("If creatinine clearance is 70 mL/min or less, give less.", "70", "mL", "minute", True),
+    ("If CrCl is 30 to 50 mL/min, give less.", "30", "mL", "minute", True),
+    ("For eGFR below\n45 mL/min/1.73 m2, stop.", "45", "mL", "minute", True),
+    ("Adults who weigh over 40 kg may start.", "40", "kg", None, True),
+    ("Infuse at 2 mL/min for an hour.", "2", "mL", "minute", False),
+    ("If creatinine clearance is low, give 10 mL once.", "10", "mL", None, False),
+    ("If creatinine clearance is 70 mL/min, give 5 mg/kg.", "5", "mg", "kg", False),
+])
+def test_a_kidney_test_or_body_weight_is_not_a_dose(line, low, unit, per_unit, blocked, good, text):
+    good["doses"] = [{"quote": line, "low": low, "high": None, "unit": unit, "per_unit": per_unit}]
+    assert rules(good, text + "\n" + line) == ({"NUM-04"} if blocked else set())
+
+
+def test_the_kidney_word_may_stand_before_the_quote(good, text):
+    good["doses"] = [{"quote": "70 mL/min or less", "low": "70", "high": None, "unit": "mL", "per_unit": "minute"}]
+    assert rules(good, text + "\nCreatinine clearance of 70 mL/min or less") == {"NUM-04"}
+
+
 @pytest.mark.parametrize("raw", ["", "{", "null", "[]", "{}", '{"labeler":'])
 def test_bad_output_never_raises(raw, text):
     assert "ENV-02" in rules(raw, text)

@@ -227,12 +227,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cases", type=Path, required=True)
     ap.add_argument("--oracle-out", type=Path)
     args = ap.parse_args(argv)
-    cases = [json.loads(line) for line in args.cases.open()]
+    cases = [json.loads(line) for line in args.cases.open(encoding="utf-8")]
     oracles = [oracle(c) for c in cases]
     if args.oracle_out:
         args.oracle_out.write_text("".join(json.dumps(
             {"doc_id": c["doc_id"], "model": None, "extraction": o, "stop_reason": "end_turn"},
-            ensure_ascii=False) + "\n" for c, o in zip(cases, oracles)))
+            ensure_ascii=False) + "\n" for c, o in zip(cases, oracles)), encoding="utf-8")
 
     bad = False
     clean = [(c, verify(o, c["text"], drawn_boxes=c.get("drawn_boxes"))) for c, o in zip(cases, oracles)]

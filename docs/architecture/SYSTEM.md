@@ -4,7 +4,8 @@ How a label becomes a verified record or a dead letter. Reasons are in [DECISION
 [GUARDRAILS-SPEC.md](GUARDRAILS-SPEC.md).
 
 **Status:** the verifier, scorer and database schema exist and are tested. So do the downloader, the source-text
-parser and the box detector. Docling in the pipeline, the model client and the worker are built in Phase 3.
+parser and the box detector. So do the model clients, the chunker, the worker
+and the triage command. Docling is chosen but not yet connected: the model reads plain text only.
 
 ## 1. Guarantees
 
@@ -70,7 +71,7 @@ instruction hidden in a label can only change output that then has to pass verif
 
 One request holds a whole label when it fits. The limit is the model's context window, minus the prompt and reserved output. Above it, split at section boundaries, never inside a
 table, repeating the previous 5% as overlap. Merge by removing items with the same value and source position; if two chunks
-disagree on a field, dead-letter the document. ENV-03 then confirms the spans cover the entire text.
+disagree on the labeler or give one NDC to two products, ENV-04 blocks the record. ENV-03 then confirms the spans cover the entire text.
 
 The client counts tokens before sending and refuses input over the limit, because some local runtimes cut long input without an error.
 ENV-03 cannot see that: it checks what was sent, not what the model read.
@@ -95,6 +96,8 @@ stateDiagram-v2
 - **Claiming** uses `FOR UPDATE SKIP LOCKED`, so workers never wait for each other or take the same job.
 - **Leases** recover crashed workers. An expired lease returns the job to the queue at the next claim.
 - **Fencing:** each claim raises `attempt`, and every later call must present it. A worker that stalled past its lease cannot overwrite its replacement's result.
+- **One run per worker.** A claim names its run. A worker refuses a run whose model, prompt, schema, rules or limits differ from its own.
+- **Slow calls:** a worker renews its lease before each model call, and a lease outlasts the longest call allowed.
 - **Batches** (unused while the budget is $0) park the job in `waiting` without a lease, since a batch can take up to 24 hours. The batch poller must also resolve expired batches, because a `waiting` job never times out by itself.
 
 ## 5. Database schema
@@ -178,7 +181,7 @@ extraction with its findings when there is one, and a `detail` object.
 | `parse_failed` | Unreadable or empty PDF | No | Fix the parser, requeue |
 | `input_too_large` | A single table exceeds the chunk limit | No | Special handling or discard |
 | `rate_limited` | HTTP 429 after SDK retries | Yes | Lower concurrency, requeue |
-| `api_error` | 5xx, timeout, connection | Yes | Requeue |
+| `api_error` | 5xx, timeout, connection | Yes. A timeout only once | Requeue |
 | `refusal` | Model declined | No | Review the text; correct by hand |
 | `output_truncated` | `stop_reason: max_tokens` | No | Raise the limit or chunk, requeue |
 | `schema_invalid` | `schema_enforcement_failed`, or fails validation | Yes, once | Check the schema allows "not stated" |
@@ -200,7 +203,7 @@ Retry delay is 30 s, doubling to at most 1 h, plus up to 20% jitter, until `runs
 | `corrected` | The reviewer's payload is released, labelled `human_corrected` |
 | `discarded` | Not released. Still counted in reconciliation |
 
-A corrected payload is **not** re-verified by the database. The triage command (3.7) must run `verify` on it first.
+A corrected payload is **not** re-verified by the database. `labelproof letters correct` runs `verify` first and refuses a payload that fails.
 
 ### Useful queries
 
@@ -227,8 +230,9 @@ SELECT * FROM pipeline.run_reconciliation WHERE run_id = 1;
 | Worker finishes after losing its lease | Refused, `LP001` |
 | Output cut off but still valid JSON | ENV-01 blocks on the stop reason |
 | Chunker drops text | ENV-03 blocks |
+| Model server dies | The run stops with a message. The label in progress loses one attempt; the rest stay queued |
 | Rate limits | SDK retries, then job backoff, then dead letter |
-| A bad prompt blocks everything | Dead-letter rate spikes. The worker should stop a run when over 50% of its first 50 jobs dead-letter (3.4) |
+| A bad prompt blocks everything | Dead-letter rate spikes. The worker stops the run when over 50% of its first 50 finished jobs were dead-lettered |
 | A rule is found to be wrong | Fix it, bump the version, run again. Accepted results stay as they were |
 
 ## 8. What to watch

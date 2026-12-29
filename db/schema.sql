@@ -55,6 +55,7 @@ CREATE TABLE pipeline.runs (
   git_commit      text NOT NULL,
   max_attempts    int NOT NULL DEFAULT 5 CHECK (max_attempts BETWEEN 1 AND 20),
   budget_usd      numeric(10,2) NOT NULL DEFAULT 0 CHECK (budget_usd >= 0),
+  settings        jsonb NOT NULL DEFAULT '{}',       -- backend, context window, output limit, uncommitted changes
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 
@@ -169,10 +170,10 @@ CREATE INDEX dead_letters_triage ON pipeline.dead_letters (reason, created_at) W
 -- State transitions. Workers call these; they cannot update jobs directly.
 ------------------------------------------------------------------------------------------------
 
--- Claim up to p_limit jobs. SKIP LOCKED lets workers claim concurrently without blocking.
+-- Claim up to p_limit jobs of one run: a run measures one model, so a worker must never take another run's job. SKIP LOCKED lets workers claim concurrently without blocking.
 -- attempt increases on every claim, so a worker that lost its lease holds a stale number and
 -- every later call it makes is refused.
-CREATE FUNCTION pipeline.claim_jobs(p_worker text, p_limit int, p_lease interval)
+CREATE FUNCTION pipeline.claim_jobs(p_run bigint, p_worker text, p_limit int, p_lease interval)
 RETURNS SETOF pipeline.jobs LANGUAGE plpgsql SECURITY DEFINER SET search_path = pipeline, pg_temp AS $$
 DECLARE j pipeline.jobs;
 BEGIN
@@ -190,7 +191,7 @@ BEGIN
   RETURN QUERY
   UPDATE jobs SET state = 'running', attempt = jobs.attempt + 1, locked_by = p_worker,
                   lease_until = now() + p_lease, updated_at = now()
-  WHERE jobs.id IN (SELECT q.id FROM jobs q WHERE q.state = 'queued' AND q.available_at <= now()
+  WHERE jobs.id IN (SELECT q.id FROM jobs q WHERE q.run_id = p_run AND q.state = 'queued' AND q.available_at <= now()
                     ORDER BY q.available_at, q.id LIMIT p_limit FOR UPDATE SKIP LOCKED)
   RETURNING jobs.*;
 END $$;
@@ -205,6 +206,14 @@ BEGIN
     RAISE EXCEPTION 'job % is not held by % at attempt %', p_job, p_worker, p_attempt USING ERRCODE = 'LP001';
   END IF;
   RETURN j;
+END $$;
+
+-- Extend the lease before each slow model call. Refused once the job belongs to someone else.
+CREATE FUNCTION pipeline.renew_lease(p_job bigint, p_worker text, p_attempt int, p_lease interval)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pipeline, pg_temp AS $$
+BEGIN
+  PERFORM owned_job(p_job, p_worker, p_attempt);
+  UPDATE jobs SET lease_until = now() + p_lease, updated_at = now() WHERE id = p_job;
 END $$;
 
 -- Park a job while the Message Batches API works on it. No lease is held.
@@ -387,7 +396,7 @@ GRANT INSERT ON pipeline.documents, pipeline.document_texts, pipeline.chunks, pi
                 pipeline.extractions, pipeline.findings TO labelproof_worker;
 GRANT UPDATE (ruleset_version, verdict, verified_at) ON pipeline.extractions TO labelproof_worker;
 GRANT EXECUTE ON FUNCTION
-  pipeline.claim_jobs, pipeline.wait_for_batch, pipeline.resume_batch_job,
+  pipeline.claim_jobs, pipeline.renew_lease, pipeline.wait_for_batch, pipeline.resume_batch_job,
   pipeline.accept_job, pipeline.fail_job TO labelproof_worker;
 GRANT USAGE ON SCHEMA evals TO labelproof_scorer;
 GRANT SELECT ON evals.answer_keys TO labelproof_scorer;

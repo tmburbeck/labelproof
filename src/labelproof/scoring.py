@@ -196,7 +196,9 @@ def score_document(case: dict, pred: dict | None) -> dict:
     else:
         report = verify(pred.get("extraction"), text, stop_reason=pred.get("stop_reason", "end_turn"),
                         drawn_boxes=case.get("drawn_boxes"))
-        outcome = "dead_letter" if report.verdict is Verdict.DEAD_LETTER else "accepted"
+        # The pipeline can dead-letter for reasons a second look at the output cannot see, such as conflicting parts.
+        blocked = pred.get("dead_letter") or report.verdict is Verdict.DEAD_LETTER
+        outcome = "dead_letter" if blocked else "accepted"
         try:
             raw = pred.get("extraction")
             x = Extraction.model_validate(json.loads(raw) if isinstance(raw, str) else raw)

@@ -9,6 +9,9 @@ dependencies = ["lxml>=5", "pdfplumber==0.11.11", "psycopg[binary]>=3.2", "pydan
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
 
+[project.scripts]
+labelproof = "labelproof.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -18,3 +21,8 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+preview = true
+
+[tool.ruff.lint]
+explicit-preview-rules = true
+extend-select = ["PLW1514"]  # Windows does not default to UTF-8

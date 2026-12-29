@@ -30,6 +30,7 @@ UNITS: dict[str, Unit] = {
     **_u("mg", "mass", "1", "milligram", "milligrams"),
     **_u("g", "mass", "1000", "gm", "gram", "grams"),
     **_u("kg", "mass", "1000000", "kilogram", "kilograms"),
+    **_u("lb", "mass", "453592.37", "lbs", "pound", "pounds"),
     **_u("mL", "volume", "1", "cc", "milliliter", "milliliters"),
     **_u("L", "volume", "1000", "liter", "liters"),
     **_u("mEq", "equivalent", "1", "milliequivalent", "milliequivalents"),
@@ -158,9 +159,18 @@ _TAIL_RE = re.compile(
 )
 
 
+_AMOUNT = _alternation(a for a, u in UNITS.items() if u.dimension in ("mass", "volume"))
+# "125 mg cefdinir per 5 mL": the drug's name stands between the unit and its denominator.
+_LATE_PER = re.compile(rf"(?:\s+[A-Za-z'()-]+){{1,6}}?\s+per\s+(?P<pv>{_NUM})?\s*(?P<pu>{_AMOUNT}|m2|m\u00b2)(?![A-Za-z])", re.IGNORECASE)
+# "Each mL contains prochlorperazine 5 mg": the denominator comes first and holds to the end of the sentence.
+_EACH = re.compile(rf"\beach\s+(?P<pv>{_NUM})?\s*(?P<pu>{_AMOUNT})(?![A-Za-z])(?:(?!\.\s).){{0,80}}?\bcontains?\b"
+                   r"(?P<body>(?:(?!\.\s).){0,400})", re.IGNORECASE | re.DOTALL)
+
+
 def find_quantities(text: str) -> list[Mention]:
     """Every number+unit in text, with units distributed over lists and ranges."""
     out: list[Mention] = []
+    each = [(e.start("body"), e.end("body"), e["pv"], e["pu"]) for e in _EACH.finditer(text)]
     for m in _NUM_RE.finditer(text):
         # Skip digits that are the tail of a longer number, such as the 000 in 1,000.
         if m.start() >= 2 and text[m.start() - 1] == "," and text[m.start() - 2].isdigit() \
@@ -169,16 +179,19 @@ def find_quantities(text: str) -> list[Mention]:
         tail = _TAIL_RE.match(text, m.end())
         if not tail:
             continue
+        unit, end = lookup(tail["unit"]), tail.end()
+        pv, pu = tail["pv"], "/".join(filter(None, (_per_name(tail["pu"]), _per_name(tail["pu2"])))) or None
+        if not pu and unit.dimension not in ("volume", "percent"):
+            if late := _LATE_PER.match(text, end):
+                pv, pu, end = late["pv"], _per_name(late["pu"]), late.end()
+            elif outer := next((e for e in each if e[0] <= m.start() < e[1]), None):
+                pv, pu = outer[2], _per_name(outer[3])
         try:
-            q = Quantity(
-                parse_number(m.group(1)),
-                lookup(tail["unit"]).canonical,
-                parse_number(tail["pv"]) if tail["pv"] else (Decimal(1) if tail["pu"] else None),
-                "/".join(filter(None, (_per_name(tail["pu"]), _per_name(tail["pu2"])))) or None,
-            )
+            q = Quantity(parse_number(m.group(1)), unit.canonical,
+                         parse_number(pv) if pv else (Decimal(1) if pu else None), pu)
         except UnitError:
             continue
-        out.append(Mention(q, m.group(1), tail["unit"], m.start(), tail.end(), bool(tail["list"]),
+        out.append(Mention(q, m.group(1), tail["unit"], m.start(), end, bool(tail["list"]),
                            bool(tail["in"])))
     return out
 

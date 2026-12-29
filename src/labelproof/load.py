@@ -22,7 +22,7 @@ def _parser(source: str) -> tuple[str, str]:
 
 def load(conn: psycopg.Connection, cases: Path, split: str) -> int:
     added = 0
-    with conn.transaction(), cases.open() as f:
+    with conn.transaction(), cases.open(encoding="utf-8") as f:
         for line in f:
             c = json.loads(line)
             row = conn.execute(

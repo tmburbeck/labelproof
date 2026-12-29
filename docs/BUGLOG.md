@@ -107,11 +107,48 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 **23.** Fix: `boxes.py` finds the bars, and COV-01 blocks if no boxed warning was extracted. Now 143 of 144 are found, with no false hit on 356 others. Test: `tests/test_boxes.py`.
 **24.** Fix: the source text now comes from `pdfplumber` (ADR-001).
 
+## Phase 3, 2026-12-28
+
+| # | Bug | Direction | Found by |
+|---|---|---|---|
+| 25 | A worker could claim jobs from another run, so one model's results could be filed under another's name | Benchmark | Reading the schema while writing the worker |
+| 26 | `<\|im_end\|>` inside a label was read by the model server as a real control token, not as text | Escape | Probing the real server |
+| 27 | Merging the parts of a split label changed the order of the items | Neither | Its own test |
+| 28 | Files were read without naming an encoding. On Windows, `®` and `µ` would have been misread | Both | Writing the Windows instructions |
+| 29 | Prompt v1's own example quoted `NDC 99999-123-30`, so the model wrote `NDC ` where the label prints `NDC:`, and correct records were blocked | False alarm | First real run |
+| 30 | The model server grew to 13.9 GB and was killed for lack of memory. Its prompt cache may use 8 GB by default | Neither | First 10-label run |
+| 31 | After the server died, the run went on and used up every remaining label's attempts within seconds: 5 labels were dead-lettered for no fault of their own | False alarm | First 10-label run |
+| 32 | A label that timed out after 30 minutes would have been tried five times | Neither | First 10-label run |
+| 33 | The model reused the prompt's example dose, `Take 25 mg to 50 mg orally once daily.`, with new numbers, on two injectable drugs. CIT-01 blocked both | False alarm | First 10-label run |
+| 34 | The run stored the model's full path, so moving the file made the run impossible to resume, and exports showed private folder names | Neither | Reading an export |
+| 35 | The model could write `daily` as a number or `topical system` as a unit, and wrote strengths before copying the sentence that supports them | False alarm | Comparing three models |
+| 36 | `creatinine clearance 70 mL/min` was accepted as a dose of 70 mL per minute | **Escape** | Reading the first label accepted with prompt v4 |
+| 37 | `Each mL contains digoxin 5 mg` was read as 5 mg. The right answer, 5 mg/mL, was blocked and the wrong one, 5 mg, was accepted. 16 of 50 dev labels print a strength in this way or as `5 mg digoxin per mL` | **Escape** and false alarm | Reading dead letters |
+| 38 | The fault test for dropped denominators skipped exactly those labels, so it reported 229 of 229 while 44 more were never tried | Benchmark | Fixing 37 |
+| 39 | Asked for the parts of a unit one by one, the model invented `per m2` for plain mg doses | False alarm | Reading dead letters |
+| 40 | A correct drug name copied in different capitals (`Nystatin Cream` for `NYSTATIN CREAM`) was blocked as a false quote | False alarm | Reading dead letters |
+| 41 | A model server that was shutting down answered 503 while its health check still passed. The run sent it all 14 waiting labels and used up an attempt on each | Pipeline | 50-label run |
+
+**25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
+`test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
+**28.** Every read and write names UTF-8. A lint rule, PLW1514, catches most new cases. **29.** Prompt v2 asks for the bare value as the quote.
+The rule itself was right and did not change.
+
+**30.** `docs/RUN-LOCAL.md` now starts the server with `--cache-ram 0`; memory stays near 9.8 GB. **31.** When the server stops answering, the run stops and
+says so; the label in progress loses one attempt. Test: `test_a_dead_model_server_stops_the_run_and_costs_one_attempt`. **32.** One retry only.
+**33.** The example is now an absurd dose (drops on a pet's paw), so a copy is easy to spot. **34.** Only the file name is stored. **35.** The output schema allows only
+numbers, known units and at most 10 doses, and puts the quote first. **36.** New rule NUM-04. Test: `test_a_kidney_test_or_body_weight_is_not_a_dose`.
+Doses have no answer key, so the score would never have shown this one. **37, 38.** Ruleset 1.5.0 reads the amount where the quote stands in the
+label: now 273 of 273. Tests: `test_a_denominator_may_come_first_and_cannot_be_dropped` and the one below it. **39.** Prompt v5: the model writes the
+unit as printed, `mg/5 mL`, and code splits it.
+**40.** For names, labeler, form and route, a difference in capitals only is now a warning, CIT-04. **41.** A 503 from the local server now stops the run at once.
+Test: `test_a_server_that_is_shutting_down_stops_the_run_though_its_health_check_passes`. The script that started a new server before the old one had closed was fixed too.
+
 ## Open
 
 | Issue | Direction | Plan |
 |---|---|---|
 | Correctly quoted wrong fact passes every rule | Escape | 4.1, 4.4 |
 | Omitted product passes | Escape | 4.2 |
-| Contraindications heading not found: 14 of 473 test labels | Escape | 3.4 |
+| Contraindications heading not found: 14 of 473 test labels | Escape | Phase 4 |
 | The stand-in for a perfect answer still omits something on 47 of 436 accepted test labels, mostly contraindications, dosage form and strength. The stand-in is a simple text search, so a model may do better, but the 2% gate is unproven | Benchmark | Before 5.1 |

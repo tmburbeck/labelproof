@@ -88,13 +88,23 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-3.1 | Search the prompt for dev and test label text | None found | ⬜ |
-| QA-3.2 | Stub server returns each stop reason, 429, 500, timeout and broken JSON | Each reaches the reason in SYSTEM section 6; usage logged every time | ⬜ |
-| QA-3.3 | Chunk a 300,000-token text; then drop one chunk | Full coverage, no split tables; ENV-03 blocks the dropped one; a request over the model's window is refused before sending | ⬜ |
-| QA-3.4 | Four workers on 50 labels; kill one | Reconciliation: 50 total, 0 in flight, no duplicates | ⬜ |
-| QA-3.5 | Stop a 10-label local run halfway, then restart | Finished labels not repeated; all 10 accounted for | ⬜ |
-| QA-3.6 | Start a $0 run with `ANTHROPIC_API_KEY` set | Refuses to start; no request sent | ⬜ |
-| QA-3.7 | Requeue, correct and discard one letter each; try an invalid correction | Recorded with name and reason; the invalid one refused | ⬜ |
+| QA-3.1 | Search the prompt for dev and test label text | None found | ✅ |
+| QA-3.2 | Stub server returns each stop reason, 429, 500, timeout and broken JSON | Each reaches the reason in SYSTEM section 6; usage logged every time | ✅ |
+| QA-3.3 | Chunk a 300,000-token text; then drop one chunk | Full coverage, no split tables; ENV-03 blocks the dropped one; a request over the model's window is refused before sending | ✅ |
+| QA-3.4 | Four workers on 50 labels; kill one | Reconciliation: 50 total, 0 in flight, no duplicates | ✅ |
+| QA-3.5 | Stop a 50-label local run partway, then restart | Finished labels not repeated; all 50 accounted for | ✅ |
+| QA-3.6 | Start a $0 run with `ANTHROPIC_API_KEY` set | Refuses to start; no request sent | ✅ |
+| QA-3.7 | Requeue, correct and discard one letter each; try an invalid correction | Recorded with name and reason; the invalid one refused | ✅ |
+
+**Evidence, 2026-12-28**
+- QA-3.1: checked again for prompt v6: no 8-word run of the prompt occurs in any of the 550 labels. The example label is invented. `tests/test_prompt.py` checks the example passes its own rules.
+- QA-3.2: `test_every_failure_reaches_its_reason_and_is_logged`, ten cases against a stub server and a real database. `claude -p` is tested only with a stand-in command; it has not been run for real.
+- QA-3.3: `tests/test_chunker.py`, on a generated text of 1.2 million characters, about 300,000 tokens. On the 50 dev labels at 30,000 characters per part: every character covered, none refused. Tables are recognised from their caption and from rows of numbers, so an uncaptioned table of words could still be cut.
+- QA-3.4: `test_four_workers_with_one_killed_finish_every_label_exactly_once`: four real processes, one killed with SIGKILL while holding a label. 50 accepted, 0 in flight, no duplicates.
+- QA-3.5: run `dev-v6-50`, 2026-12-28 to 29, Qwen3.5 4B. Stopped by hand four times, and once by a server that was shutting down (bug 41). After each stop the finished labels
+  had the same state, attempt number, time stamp and number of model calls as before. End: 8 accepted, 42 dead-lettered, 0 in flight, no label extracted twice, $0. Results: [GUARDRAILS-SPEC](architecture/GUARDRAILS-SPEC.md#first-real-model-run).
+- QA-3.6: `test_a_zero_budget_run_with_a_paid_key_sends_nothing`. The key's value is never printed.
+- QA-3.7: `test_triage_requeue_correct_and_discard`. A correction that breaks a rule is refused and the letter stays open.
 
 ## Phase 4: Known gaps
 
@@ -109,8 +119,8 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-5.1 | Score the small-model run; check 10 "errors" by hand | 500 accounted for; error labels right | ⬜ |
-| QA-5.2 | Compare the two runs' configurations | Only model and effort differ | ⬜ |
+| QA-5.1 | Recompute the 150 chosen labels from the rule in LIMITATIONS; score the run; check 10 "errors" by hand | Same 150; all accounted for; error labels right | ⬜ |
+| QA-5.2 | Compare the two runs' configurations | Only model and effort differ; scores compared on the same 50 labels | ⬜ |
 | QA-5.3 | Recalculate the matrix from `model_calls`; check recorded spend | Figures match; spend is $0 | ⬜ |
 | QA-5.4 | Pull request whose stored outputs come from a weakened prompt | CI fails, naming the field that dropped | ⬜ |
 | QA-5.5 | 50 labels with altered strengths | Every answer follows the altered text or is blocked | ⬜ |
@@ -119,7 +129,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-6.1 | 2,000+ documents | Finishes within budget | ⬜ |
+| QA-6.1 | 2,000+ documents, stand-in model | Finishes; the report says no real model was used | ⬜ |
 | QA-6.2 | Inject 5% each of 429, 500, broken JSON and truncation; kill a worker | Each reaches its expected reason | ⬜ |
 | QA-6.3 | `SELECT * FROM pipeline.run_reconciliation` | `total = accepted + dead_letter`, `in_flight = 0` | ⬜ |
 | QA-6.4 | Check each postmortem | Links to a run id; cause reproduced by a test; before and after on the same documents | ⬜ |

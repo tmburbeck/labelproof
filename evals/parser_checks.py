@@ -34,9 +34,9 @@ def labels() -> None:
 
 def digits() -> None:
     """Cells with the same row label and column header as the truth, but a different number."""
-    tables = [json.loads(line) for line in Path("manifests/tables.jsonl").read_text().splitlines()]
+    tables = [json.loads(line) for line in Path("manifests/tables.jsonl").read_text(encoding="utf-8").splitlines()]
     for name in ("docling", "marker-ocr"):
-        papers = {r["paper"]: r for r in map(json.loads, Path(f"runs/parsers/{name}.jsonl").read_text().splitlines()[1:])}
+        papers = {r["paper"]: r for r in map(json.loads, Path(f"runs/parsers/{name}.jsonl").read_text(encoding="utf-8").splitlines()[1:])}
         cells, wrong = 0, []
         for t in tables:
             truth, h = _norm_grid(t["rows"]), t["header_rows"]

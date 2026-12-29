@@ -50,6 +50,13 @@ def test_parse_number_rejects(raw):
     ("1,000 mg", ["1000 mg"]),
     ("10 mg-20 mg", ["10 mg", "20 mg"]),
     ("100 mg/kg/day", ["100 mg/kg/day"]),
+    ("125 mg cefdinir per 5 mL", ["125 mg/5mL", "5 mL"]),
+    ("0.06 mg of the drug per lb of body weight", ["0.06 mg/lb"]),
+    ("5 mg once per day", ["5 mg"]),
+    ("Each mL contains prochlorperazine 5 mg and sodium 12 mg. Give 5 mg.", ["5 mg/mL", "12 mg/mL", "5 mg"]),
+    ("Each 5 mL of suspension contains 100 mg or 200 mg", ["5 mL", "100 mg/5mL", "200 mg/5mL"]),
+    ("Each gram of the 0.05% gel contains 0.5 mg (0.05%)", ["0.05 %", "0.5 mg/g", "0.05 %"]),
+    ("Each tablet contains 5 mg", ["5 mg"]),
     ("INR 2-3 for 5 days", []),
     ("250 mcg [0.25 mg] per 1 mL", ["250 mcg/mL", "0.25 mg", "1 mL"]),  # Sandoz digoxin injection
 ])

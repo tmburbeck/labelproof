@@ -61,10 +61,10 @@ inferred from a source-NDC entry in the XML.
 - [x] 2.1 Table set: 100 tables from two-column PubMed Central PDFs, with truth from the paired XML
 - [x] 2.2 Adapters: `pdftotext`, `pdfplumber`, Docling, Marker, with versions pinned and licences checked. Include the 85 labels with damaged spacing (bug log, open issues)
 - [x] 2.3 Score structure: cell F1, header association, row integrity
-- [ ] 2.4 Score consequence: same prompt and model, only the parser changes, compare extraction F1. **Needs the model client, so it runs after 3.2**
+- [x] 2.4 Score consequence: same prompt and model, only the parser changes, compare extraction F1. `pdfplumber` stays; Docling's tables showed no benefit, so it is not connected
 - [x] 2.5 Write ADR-001 with the measured results and the choice
 
-**Exit:** ADR-001 quotes numbers from a stored run, including seconds per page. **Met 2026-12-28**, apart from 2.4.
+**Exit:** ADR-001 quotes numbers from a stored run, including seconds per page. **Met 2026-12-29.**
 
 ## Phase 3: Extraction
 

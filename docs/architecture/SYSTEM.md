@@ -5,7 +5,7 @@ How a label becomes a verified record or a dead letter. Reasons are in [DECISION
 
 **Status:** the verifier, scorer and database schema exist and are tested. So do the downloader, the source-text
 parser and the box detector. So do the model clients, the chunker, the worker
-and the triage command. Docling is chosen but not yet connected: the model reads plain text only.
+and the triage command. Docling was tested and is not connected: the model reads plain text only.
 
 ## 1. Guarantees
 
@@ -35,7 +35,7 @@ flowchart LR
 | Stage | Input → output | Fails to |
 |---|---|---|
 | **Acquire** | Set id → PDF and XML of the same version, SHA-256 | `fetch_failed` |
-| **Parse** | PDF → source text (`pdfplumber`), table structure (Docling), drawn warning boxes. Product-data table removed. See [ADR-001](ADR-001-pdf-parsing.md) | `parse_failed` |
+| **Parse** | PDF → source text (`pdfplumber`), drawn warning boxes. Product-data table removed. See [ADR-001](ADR-001-pdf-parsing.md) | `parse_failed` |
 | **Chunk** | Text → character spans. One span unless over the limit | `input_too_large` |
 | **Extract** | Span → JSON matching `models.py` | See section 6 |
 | **Verify** | JSON + full text → findings and verdict | `guardrail_block` |

@@ -38,6 +38,8 @@ correct strengths were also fixed, so part of the rise in accepted labels comes 
 | Let the model pick from quotes that code has already found | Changed quotes, because the model would no longer type them | More code. Facts the code does not find would be lost |
 | A larger or newer free model | Most problems | More memory and time. May not fit a 16 GB laptop |
 | Two free models that must agree | Wrong facts that are quoted correctly, which no rule catches today | About twice the time, and more labels for a person to review |
+| A rule that compares the company with the name printed at the top of the label | A manufacturer named instead of the repackager, which was released once | Some correct records would be blocked |
+| A rule that finds dose limits ("should not exceed") and requires each one | Dose limits left out without a warning | More labels released without doses |
 | Fine-tune a small free model on labels outside both splits | Format and quoting mistakes | Needs a GPU, and strict checks that no test label is used |
 
 ## Ideas that would cost money or use plan limits

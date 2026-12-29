@@ -73,14 +73,14 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 | QA-2.1 | Review 10 of the 100 table truths beside the PDF | All correct; merged cells handled consistently | ✅ |
 | QA-2.2 | Run each adapter twice on 5 PDFs | Same output both times; versions and licences recorded | ✅ |
 | QA-2.3 | Score a perfect table, a shuffled one, and one missing a row | 1.0; clearly lower; row loss visible | ✅ |
-| QA-2.4 | Compare run configurations | Only the parser differs | ⬜ |
+| QA-2.4 | Compare run configurations | Only the parser differs | ✅ |
 | QA-2.5 | Rebuild every number in ADR-001 from its run id | All match | ✅ |
 
 **Evidence, 2026-12-28**
 - QA-2.1: 10 random truth tables compared by eye with the PDF page: 10 correct, merged cells included. An automatic search for each table's numbers in its PDF found two truth bugs first (bug log 19 and 21).
 - QA-2.2: all six setups run twice on 5 papers: identical tables every time. Versions are stored with each run; licences are in ADR-001.
 - QA-2.3: `tests/test_tablescore.py`. Perfect 1.0; swapped columns keep cell F1 at 1.0 but drop association to 0; a lost row shows in all three scores.
-- QA-2.4: waits for the model client (3.2).
+- QA-2.4 (2026-12-29): same model file, prompt, schema, rules and settings; only the text differs. 50 labels with `pdftotext`, and the 15 of 50 where Docling found a usable table. The `pdftotext` run was stopped by a time limit after 18 labels and resumed. Results in ADR-001; tests in `tests/test_parser_effect.py`.
 - QA-2.5: all scores rebuilt from `evals/results/parsers/`, byte for byte the same file. The label table and the `1990` misread rebuild with `evals/parser_checks.py`. The 45 of 50 for `pdftotext` came from the benchmark file before this commit.
 - Benchmark rebuilt with `pdfplumber` text: 550 cases, 0 leaks, all must-catch faults blocked on both splits.
 

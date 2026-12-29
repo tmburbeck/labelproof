@@ -110,10 +110,16 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-4.1 | `wrong_fact_real_quote` fault | Catch rate above 0 of 16; false alarms still 0 | ⬜ |
-| QA-4.2 | `product_omitted` fault | Catch rate above 0 of 5; false alarms still 0 | ⬜ |
+| QA-4.1 | `wrong_fact_real_quote` fault | Catch rate above 0 of 16; false alarms still 0 | ⚠️ caught, but more false alarms |
+| QA-4.2 | `product_omitted` fault | Catch rate above 0 of 5; false alarms still 0 | ⚠️ caught, but more false alarms |
 | QA-4.3 | Remove one row from an extracted table | Blocked | ⬜ |
 | QA-4.4 | Plant 3 wrong records among 50 accepted for review | Reviewer finds all 3 | ⬜ |
+
+**Evidence, 2026-12-29**
+- QA-4.1: test split, totals only: 286 of 392 caught, against 69 of 411 before Phase 4.
+- QA-4.2: test split: 62 of 63 caught. The fault itself was wrong and was rebuilt first (bug 50).
+- **The false-alarm condition failed for both.** Correct records blocked rose from 69 to 89 of 500 on the test split, and from 3 to 4 of 50 on the tuning labels.
+- 4.5: run `fresh-v7`, 50 unseen labels, 0 unfinished, $0: [GUARDRAILS-SPEC](architecture/GUARDRAILS-SPEC.md#second-model-run-labels-nobody-had-tuned-on).
 
 ## Phase 5: Benchmark
 

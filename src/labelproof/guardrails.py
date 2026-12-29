@@ -32,7 +32,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.7.0"
+RULESET_VERSION = "1.8.0"
 
 
 class Severity(StrEnum):
@@ -231,6 +231,15 @@ class _Checker:
             seen = ", ".join(sorted({str(q) for q in rivals})[:6])
             self.add("STR-02", path, f"{claim} is not among the strengths in Dosage Forms, How Supplied and the package label ({seen})")
 
+    def patch_rate(self, path: str, form: str, value: str, unit: str, per_unit: str | None) -> None:
+        """A patch that releases 3.9 mg a day holds 36 mg. It is sold by the first number."""
+        if per_unit in ("day", "hour") or "transdermal" not in (form + self.src.text[:1500]).lower():
+            return
+        rates = {str(m.quantity) for a, b in strength_places(self.src.text) for m in find_quantities(self.src.text[a:b])
+                 if m.quantity.per_unit in ("day", "hour")}
+        if rates:
+            self.add("STR-03", path, f"{value} {unit} is not a rate, but the label gives this patch's strength as one ({', '.join(sorted(rates)[:6])})")
+
     def salt_weight(self, m: Mention, same_amount) -> bool:
         after = self.src.text[m.end:m.end + 260]
         hit = _EQUIVALENT_TO.match(after)
@@ -389,6 +398,7 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
                 elif v is not None:
                     c.unit_conflict(path, v, g.unit)
                     c.strength(path, v, g.unit, g.per_value, g.per_unit, g.quote)
+                    c.patch_rate(path, p.dosage_form.value if p.dosage_form else "", g.value, g.unit, g.per_unit)
             except UnitError:
                 pass  # already reported by UNIT-01
             if not _words(g.name) <= _words(source_text):

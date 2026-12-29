@@ -5,8 +5,8 @@ Limits that depend on a run not yet done are marked *planned*.
 
 ## The benchmark is a sample (*planned*)
 
-A free model on an ordinary computer takes about 9 minutes per label on average, so 500 labels would take about 78 hours. The benchmark therefore
-scores **150 of the 500 test labels**, about 23 hours. The larger model runs on the first 50 of those 150.
+A free model on an ordinary computer now takes about 2 minutes per label, so 150 labels take about 5 hours and 500 about 17. When the sample was fixed it
+took 9 minutes, and 500 labels would have taken 78 hours. The benchmark scores **150 of the 500 test labels**. The larger model runs on the first 50 of those 150.
 
 **How the 150 are chosen.** Sort the test labels by the SHA-256 of `labelproof-5.1:` followed by the label's `doc_id`, and take the first
 150. This was fixed on 2026-12-28, before any model had run on a test label, so nobody can pick easy ones. The size does not change
@@ -17,14 +17,14 @@ even if it finds no errors:
 
 | Accepted labels, none wrong | What that supports (95% interval) |
 |---|---|
-| 24 (16% of the 150 accepted, the rate on the 50 development labels) | Under 13.8% |
+| 60 (40% of the 150 accepted, the rate on 50 labels nobody had tuned on) | Under 6.0% |
 | 75 (half of the 150 accepted) | Under 4.9% |
 | 120 (80% of the 150 accepted) | Under 3.1% |
 | 150 | Under 2.5% |
 | 381 | Under 1%, the target |
 
-So **the 1% gate will be reported as not met**, and the limit will not be loosened to make it pass. Running all 500 would not be enough either: at the 16% accept
-rate seen so far it gives about 80 accepted and supports "under 4.6%". Raising the accept rate matters more than adding labels.
+So **the 1% gate will be reported as not met**, and the limit will not be loosened to make it pass. Running all 500 would not be enough either: at the 40% accept
+rate seen so far it gives about 200 accepted and supports "under 1.9%". Raising the accept rate matters more than adding labels.
 
 ## The stress test does not run a model on 2,000 documents (*planned*)
 
@@ -41,12 +41,13 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 
 ## What the checks miss
 
-- **A real quote attached to the wrong fact.** In fault injection, 69 of 411 were caught.
-- **A product left out entirely.** 0 of 92 were caught.
-- **Correct records are also blocked.** 69 of 500 perfect test records went to a person, mostly because the strength is not in the text
+- **A real quote attached to the wrong fact.** In fault injection, 286 of 392 were caught.
+- **One strength left out,** when every product code is there. 0 of 87 were caught. A whole product left out, code included, was caught 62 times of 63.
+- **Correct records are also blocked.** 89 of 500 perfect test records went to a person, mostly because the strength is not in the text
   in a comparable form.
 
-These figures are for ruleset 1.5.0; [Phase 4](PLAN.md) works on the first two.
+These figures are for ruleset 1.8.0. A free model has made a real mistake that passed the rules of the day: 1 wrong value in 20 accepted fresh labels.
+A new rule blocks that one. The next unseen kind may pass too.
 
 ## How far to trust the evaluation
 

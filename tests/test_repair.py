@@ -37,3 +37,22 @@ def test_a_drawn_box_the_model_missed_is_filled_in_from_the_page(x, text):
     x.boxed_warning = None
     assert repair(x, text, ["not in the text at all"]) == [] and x.boxed_warning is None
     assert repair(x, text) == [] and x.boxed_warning is None
+
+
+@pytest.mark.parametrize("line,low,high,per,after", [
+    ("Take 5 mg twice daily.", "5", None, "day", None), ("Take 2.5 to 5 mg two times a day.", "2.5", "5", "week", None),
+    ("Take 40 mg daily.", "40", None, "day", "day"),                    # right as it is
+    ("Take 100 mg/day (50 mg twice daily).", "50", "100", "day", "day"),  # two different amounts: blocked, not guessed
+    ("Apply 4.5 mg/9 hours.", "4.5", None, "week", "week"), ("Take 5 mg/kg twice daily.", "5", None, "day", "day")])
+def test_a_time_the_label_does_not_print_is_removed(line, low, high, per, after, x, text):
+    d = x.doses[0]
+    d.quote, d.low, d.high, d.unit, d.per_unit = line, low, high, "mg", per
+    x.doses = [d]
+    notes = repair(x, text + "\n" + line)
+    assert d.per_unit == after and [n.rule for n in notes] == ([] if after else ["FIX-03"])
+
+
+def test_a_time_printed_just_outside_the_quote_is_kept(x, text):
+    d = x.doses[0]
+    d.quote, d.low, d.high, d.unit, d.per_unit = "up to 77 mg", "77", None, "mg", "day"
+    assert repair(x, text + "\nTake up to 77 mg/day.") == [] and d.per_unit == "day"

@@ -249,3 +249,12 @@ def test_orally_supports_oral_only_for_a_route(good, text):
     assert not rules(good, text + "\nTake orally")
     good["products"][0]["name"] = {"value": "oral", "quote": "Take orally"}
     assert "CIT-03" in rules(good, text + "\nTake orally")
+
+
+def test_a_patch_is_sold_by_its_rate_not_by_what_it_holds(good, text):
+    ing(good).update(quote="contains 36 mg", value="36", unit="mg", per_value=None, per_unit=None)
+    page = "Digoxin transdermal system\n" + text + "\nHOW SUPPLIED\nEach patch, 3.9 mg/day, contains 36 mg of digoxin. NDC 0143-1240-01"
+    assert "STR-03" in rules(good, page)
+    assert "STR-03" not in rules(good, page.replace("transdermal system", "tablet"))
+    ing(good).update(quote="3.9 mg/day", value="3.9", per_value="1", per_unit="day")
+    assert "STR-03" not in rules(good, page)

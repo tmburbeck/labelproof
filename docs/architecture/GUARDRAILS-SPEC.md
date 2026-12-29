@@ -1,6 +1,6 @@
 # Guardrails and scoring specification
 
-Ruleset 1.7.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
+Ruleset 1.8.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
 
 ## What this layer proves
 
@@ -56,8 +56,9 @@ Offsets are computed by code, never taken from the model.
 |---|---|---|
 | STR-01 | block | The label goes on to say the amount is "equivalent to" another one: `5.631 g fosfomycin tromethamine (equivalent to 3 g fosfomycin)`. The first number is the weight of the salt |
 | STR-02 | block | Dosage Forms, How Supplied and the package label print strengths, and this is not one of them, after conversion |
+| STR-03 | block | A transdermal patch whose strength is printed as a rate (`3.9 mg/day`) has an amount with no rate (`36 mg`, what the patch holds) |
 
-Both catch a number that is really on the label but is the wrong fact. STR-02 ignores amounts per kg (doses) and grams beside a strength
+All three catch a number that is really on the label but is the wrong fact. STR-02 ignores amounts per kg (doses) and grams beside a strength
 in mg (tube sizes). It says nothing when those sections print no strength.
 
 ### Units
@@ -108,13 +109,14 @@ converting existing codes by adding leading zeros. NDC-01 checks form only; CIT-
 Citation rules cannot see omissions, because a missing item has no quote to check. COV rules exist for that.
 
 ### Repairs
-Before the check, `repair.py` finishes two things the model often leaves out, using only what the label prints. Each repair is stored as a
+Before the check, `repair.py` corrects three things the model often gets wrong, using only what the label prints. Each repair is stored as a
 warning, the model's own answer stays in `pipeline.model_calls`, and the repaired record goes through every rule above.
 
 | Rule | Severity | What was changed |
 |---|---|---|
 | FIX-01 | warn | A denominator was added, because the quote prints exactly one for that number: `5 mg/kg` |
 | FIX-02 | warn | The model gave no boxed warning, so it was taken from the box drawn on the page |
+| FIX-03 | warn | "Per day", "per week" or "per hour" was removed from a dose, because the label does not print it: `2.5 mg twice daily` is 2.5 mg, not 2.5 mg/day. Only when the rules block the dose with it and pass it without it |
 
 ## 3. Adding or changing a rule
 
@@ -171,28 +173,32 @@ starting positions, to be confirmed after the dev run and **before** the test sp
 
 ## 5. Measured results
 
-Fault injection, 2026-12-28, ruleset 1.5.0 (1.6.0 only turns some CIT-01 findings on names into CIT-04 warnings), on `pdfplumber` text of 550 official DailyMed PDFs. Each fault corrupts one thing in an
+Fault injection, 2026-12-29, ruleset 1.8.0, on `pdfplumber` text of 600 official DailyMed PDFs. Each fault corrupts one thing in an
 otherwise correct record. Cells show caught / applied. No model was involved.
 
-| Fault | Dev, 50 labels | Test, 500 labels | Main rule |
-|---|---|---|---|
-| Unit swapped, mg and mcg | 42 / 42 | 378 / 378 | UNIT-02 |
-| Unit swapped in value and quote | 42 / 42 | 372 / 372 | CIT-01 |
-| Tenfold error | 46 / 46 | 427 / 427 | NUM-02 |
-| Fabricated quote | 47 / 47 | 431 / 431 | CIT-01 |
-| Number cut out of a longer one | 45 / 45 | 425 / 425 | CIT-02 |
-| Denominator dropped | 31 / 31 | 273 / 273 | UNIT-03 |
-| NDC digits transposed | 42 / 42 | 391 / 391 | CIT-03 |
-| Contraindications missing | 46 / 46 | 409 / 409 | COV-01 |
-| Contraindications truncated | 24 / 24 | 208 / 208 | COV-02 |
-| Boxed warning missing | 16 / 16 | 131 / 131 | COV-01 |
-| Output cut off | 47 / 47 | 431 / 431 | ENV-01, ENV-02 |
-| **Wrong fact, real quote** | 10 / 46 | 69 / 411 | UNIT-03, by luck |
-| **A product left out** | 0 / 9 | 0 / 92 | none |
+| Fault | Dev, 50 tuning labels | Dev, 50 fresh labels | Test, 500 labels | Main rule |
+|---|---|---|---|---|
+| Unit swapped, mg and mcg | 41 / 41 | 36 / 36 | 358 / 358 | UNIT-02 |
+| Unit swapped in value and quote | 41 / 41 | 36 / 36 | 352 / 352 | CIT-01 |
+| Tenfold error | 45 / 45 | 43 / 43 | 407 / 407 | NUM-02 |
+| Fabricated quote | 46 / 46 | 43 / 43 | 411 / 411 | CIT-01 |
+| Number cut out of a longer one | 44 / 44 | 43 / 43 | 406 / 406 | CIT-02 |
+| Denominator dropped | 30 / 30 | 22 / 22 | 253 / 253 | UNIT-03 |
+| NDC digits transposed | 43 / 43 | 39 / 39 | 389 / 389 | CIT-03 |
+| Contraindications missing | 45 / 45 | 41 / 41 | 389 / 389 | COV-01 |
+| Contraindications truncated | 24 / 24 | 25 / 25 | 199 / 199 | COV-02 |
+| Boxed warning missing | 16 / 16 | 13 / 13 | 124 / 124 | COV-01 |
+| Output cut off | 46 / 46 | 43 / 43 | 411 / 411 | ENV-01, ENV-02 |
+| **Wrong fact, real quote** | 36 / 45 | 31 / 42 | 286 / 392 | STR-02 |
+| **A product left out** | 7 / 7 | 6 / 6 | 62 / 63 | COV-04 |
+| **One strength left out** | 0 / 9 | 0 / 8 | 0 / 87 | none |
 
-**Correct records wrongly blocked:** 3 of 50 dev, 69 of 500 test. Under ruleset 1.0.0 these were 13 and 130. Most are COV-03: the
-strength is not in the text in a comparable form, such as nitrogen gas. On the test split 16 are UNIT-03: the stand-in quotes a bare
-`5 mg` that means different things in different places. All go to a person, which is the intended result.
+Under ruleset 1.5.0 the test split gave 69 of 411 for a wrong fact with a real quote. A product left out was 0 of 92, but that fault was
+badly built (bug 50), so the two figures cannot be compared.
+
+**Correct records wrongly blocked:** 4 of 50 tuning labels, 7 of 50 fresh, **89 of 500 test. Under ruleset 1.5.0 the test figure was 69, so the
+new rules cost 20 more correct records.** On the test split 47 of the 89 trip COV-03: the strength is not in the text in a comparable form, such as
+nitrogen gas. A record can trip more than one rule: COV-04 28, UNIT-03 23, STR-02 18, STR-01 4. All go to a person, which is the intended result.
 
 **How far to trust this.** The same author wrote the rules and the faults, so this shows the rules do what they say, not how a real
 model fails. Rules were changed after looking at dev labels only; for the test split, only totals were viewed.
@@ -219,12 +225,44 @@ These labels were used for development, so this is not a benchmark result.
 a wrong dose, which the scorer cannot see, such as `3 mg` taken from "three times a day". **4 were false alarms:** a full stop added to a quote, "None." where
 the section says "None (4)", an NDC split across two table columns, and "dermatologic use" not accepted as topical.
 
+### Second model run: labels nobody had tuned on
+
+Run `fresh-v7`, finished 2026-12-29: Qwen3.5 4B, prompt v7, ruleset 1.7.0, 50 labels drawn from the development side after the code was
+frozen. None shares an active ingredient with the tuning labels or the test split (`manifests/fresh-1.jsonl`).
+
+| Measure | Fresh labels, as run | Tuning labels, prompt v7 trial | Gate |
+|---|---|---|---|
+| Accept rate | **20 of 50 (40%)** | 22 of 50 (44%) | 80%: not met |
+| Silent wrong | **2 of 20; 95% interval 2.8% to 30.1%** | 0 of 22 | 1%: not met |
+| Silent omission | 3 of 20 (15%) | 2 of 22 | 2%: not met |
+| No output | 1 of 50 (too long) | 0 | 0: not met |
+| F1: strength / NDC / boxed warning | 0.748 / 0.991 / 1.000 | not computed | 0.98 / 0.97 / 0.99 |
+| Contraindications recall | 90.8% | not computed | none |
+| Time per label, median / 95th percentile | 113 s / 215 s | 116 s (mean) | none |
+
+The five accepted labels with a scored problem, read by hand by the author of the rules:
+
+| Label | What happened | Kind |
+|---|---|---|
+| Oxytrol patch | 36 mg, what the patch holds, instead of 3.9 mg/day | **A real wrong value.** Now blocked by STR-03 |
+| Diazepam rectal gel | 5 mg/g is right for both syringes, but the 20 mg syringe is not listed | A real omission, minor |
+| Elaprase | "injection" instead of "solution, concentrate" | Less exact than the label |
+| Lokelma | `5 g per packet`, as the label says; the key says 5 g/5 g | A difference in notation |
+| Carboprost | All 3 contraindications found; the key files the Warnings section under the same heading | An error in the key |
+
+**After this run** the rules became 1.8.0. Replayed on the same stored answers, that gives 21 of 50 accepted, with Oxytrol blocked; on the
+tuning labels, 23 of 50. These 50 labels have now been used for development, so the next fair check needs a new draw.
+
+**What still blocks.** On the fresh labels under 1.8.0, 12 of the 29 dead letters fail only because of a dose. 44 of the 73 doses on those 12
+are wrong or not quoted word for word.
+
 ## 6. Known gaps
 
 | Gap | Seen on | Plan |
 |---|---|---|
-| Correctly quoted wrong fact | Fault injection, 69 of 411 caught | 4.1, 4.4 |
-| Omitted product | Fault injection, 0 of 92 | 4.2 |
+| Correctly quoted wrong fact | Fault injection, 286 of 392 caught | 4.4 |
+| Omitted product with a code of its own | Fault injection, 62 of 63 caught | Accepted |
+| Omitted strength when every product code is present | Fault injection, 0 of 87 | 4.4 |
 | Boxed warning with neither a marker in the text nor a drawn box | 1 of 144 boxed test labels | Accepted |
 | Contraindications section with no heading found | 14 of 473 test labels, 1 of 48 dev | Same |
 | Units inherited down a table column, such as `Dose (mcg)` | Digoxin label | 4.3 |

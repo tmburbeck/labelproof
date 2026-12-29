@@ -134,7 +134,10 @@ class Worker:
             if e.once or e.reason == "schema_invalid":
                 e.retryable = e.retryable and attempt == 1
             # A dead server is not the label's fault. Without this, it would use up every label's attempts within seconds.
-            self.down = e.reason == "api_error" and not getattr(self.client, "alive", lambda: True)()
+            # A server that is shutting down answers 503 to labels while its health check still says it is well.
+            alive = getattr(self.client, "alive", None)
+            self.down = e.reason == "api_error" and alive is not None and (
+                (e.reply is not None and e.reply.http_status == 503) or not alive())
             return self._fail(job, attempt, e), str(e)
 
     def _extract(self, job: int, document: int, attempt: int) -> tuple[str, str]:

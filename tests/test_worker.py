@@ -219,6 +219,16 @@ def test_a_dead_model_server_stops_the_run_and_costs_one_attempt(pipe):
     assert pipe.one("SELECT sum(attempt) FROM pipeline.jobs")[0] == 3  # two finished, one interrupted, two untouched
 
 
+
+def test_a_server_that_is_shutting_down_stops_the_run_though_its_health_check_passes(pipe):
+    pipe.docs(5)
+    run = pipe.start()
+    pipe.stub.mode = "503"
+    with pytest.raises(RunStopped, match="stopped answering"):
+        pipe.worker(run).work()
+    assert pipe.one("SELECT sum(attempt) FROM pipeline.jobs")[0] == 1
+
+
 @pytest.fixture
 def dead(pipe):
     """Three dead letters, each caused by a wrong unit."""

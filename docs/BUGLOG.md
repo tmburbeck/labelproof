@@ -126,6 +126,8 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 37 | `Each mL contains digoxin 5 mg` was read as 5 mg. The right answer, 5 mg/mL, was blocked and the wrong one, 5 mg, was accepted. 16 of 50 dev labels print a strength in this way or as `5 mg digoxin per mL` | **Escape** and false alarm | Reading dead letters |
 | 38 | The fault test for dropped denominators skipped exactly those labels, so it reported 229 of 229 while 44 more were never tried | Benchmark | Fixing 37 |
 | 39 | Asked for the parts of a unit one by one, the model invented `per m2` for plain mg doses | False alarm | Reading dead letters |
+| 40 | A correct drug name copied in different capitals (`Nystatin Cream` for `NYSTATIN CREAM`) was blocked as a false quote | False alarm | Reading dead letters |
+| 41 | A model server that was shutting down answered 503 while its health check still passed. The run sent it all 14 waiting labels and used up an attempt on each | Pipeline | 50-label run |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -139,6 +141,8 @@ numbers, known units and at most 10 doses, and puts the quote first. **36.** New
 Doses have no answer key, so the score would never have shown this one. **37, 38.** Ruleset 1.5.0 reads the amount where the quote stands in the
 label: now 273 of 273. Tests: `test_a_denominator_may_come_first_and_cannot_be_dropped` and the one below it. **39.** Prompt v5: the model writes the
 unit as printed, `mg/5 mL`, and code splits it.
+**40.** For names, labeler, form and route, a difference in capitals only is now a warning, CIT-04. **41.** A 503 from the local server now stops the run at once.
+Test: `test_a_server_that_is_shutting_down_stops_the_run_though_its_health_check_passes`. The script that started a new server before the old one had closed was fixed too.
 
 ## Open
 

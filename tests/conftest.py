@@ -147,7 +147,7 @@ class Stub:
 
     def respond(self, user):
         match self.mode:
-            case "429" | "500" | "400":
+            case "429" | "500" | "503" | "400":
                 return int(self.mode), {"error": {"message": "no"}}
             case "context":
                 return 400, {"error": {"type": "exceed_context_size_error", "message": "too long"}}

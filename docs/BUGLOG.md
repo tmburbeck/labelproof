@@ -172,6 +172,7 @@ blocks below 80% and leaves out cross-references. **44.** Rule COV-04. **45.** T
 **55.** The strengths printed before and after a code are compared, however many lines away. Test: `test_a_code_paired_with_another_rows_strength_is_blocked`.
 **56.** Part of a word in the title is enough. Test: `test_an_inactive_ingredient_listed_as_active_is_blocked`.
 **57.** The stored report was cut down to totals. Rules TAB-01 and STR-04 were written before it was seen, and later rules use development labels only.
+**58.** Scorer 2, with the old score published beside it. See [LIMITATIONS](LIMITATIONS.md). Tests are in `tests/test_scoring.py`.
 **59.** The sample script makes the same one-for-one replacement, so the model, the rules and the scorer read the same text. Test: `test_nul_becomes_one_visible_mark_and_nothing_moves`.
 Bugs 42 to 44 were in the rules all along. Earlier runs accepted too few labels to show them.
 

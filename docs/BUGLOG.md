@@ -133,6 +133,7 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 44 | A repackager's second product code was missed and nothing noticed | **Escape** | Trial of prompt v7 |
 | 45 | `40 mg daily` recorded as 40 mg/day was blocked, because only `40 mg/day` and `40 mg per day` were understood | False alarm | Trial of prompt v7 |
 | 46 | The heading "How Supplied" did not end the contraindications section, so coverage was measured over too much text | False alarm | The prompt's own example |
+| 47 | One PDF's text held NUL characters, which PostgreSQL refuses, so none of the batch was loaded | Pipeline | Loading fresh labels |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -149,7 +150,7 @@ unit as printed, `mg/5 mL`, and code splits it.
 **40.** For names, labeler, form and route, a difference in capitals only is now a warning, CIT-04. **41.** A 503 from the local server now stops the run at once.
 Test: `test_a_server_that_is_shutting_down_stops_the_run_though_its_health_check_passes`. The script that started a new server before the old one had closed was fixed too.
 **42.** Rules STR-01 and STR-02. With them, fault injection catches 36 of 45 wrong facts with a real quote on the development labels; before, 10 of 46. **43.** COV-02 now
-blocks below 80% and leaves out cross-references. **44.** Rule COV-04. **45.** Those wordings now count, but `twice daily` does not. **46.** The heading list was extended.
+blocks below 80% and leaves out cross-references. **44.** Rule COV-04. **45.** Those wordings now count, but `twice daily` does not. **46.** The heading list was extended. **47.** They become `\ufffd`, one for one, when the PDF is read. Test: `test_nul_in_a_pdf_is_replaced`.
 Bugs 42 to 44 were in the rules all along. Earlier runs accepted too few labels to show them.
 
 ## Open

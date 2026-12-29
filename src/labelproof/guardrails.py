@@ -6,6 +6,7 @@ Rule IDs are specified in docs/architecture/GUARDRAILS-SPEC.md. Keep the two in 
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import json
 import re
@@ -17,19 +18,21 @@ from pydantic import ValidationError
 
 from .citations import Match, Source, normalise
 from .models import Extraction
-from .ndc import normalise_ndc
+from .ndc import NDC_RE, normalise_ndc, printed_in_pieces, product_ndc
+from .sections import TITLE_CHARS, bodies, strength_places
 from .units import (
     Mention,
     Quantity,
     UnitError,
     check_per_unit,
+    equivalent,
     find_quantities,
     lookup,
     parse_number,
     same_quantity,
 )
 
-RULESET_VERSION = "1.6.0"
+RULESET_VERSION = "1.12.0"
 
 
 class Severity(StrEnum):
@@ -40,6 +43,7 @@ class Severity(StrEnum):
 class Verdict(StrEnum):
     ACCEPTED = "accepted"
     ACCEPTED_WITH_WARNINGS = "accepted_with_warnings"
+    ACCEPTED_WITHOUT_DOSES = "accepted_without_doses"  # only doses failed: released with the doses withheld and marked as missing
     DEAD_LETTER = "dead_letter"
 
 
@@ -58,8 +62,8 @@ class Report:
 
     @property
     def verdict(self) -> Verdict:
-        if any(f.severity is Severity.BLOCK for f in self.findings):
-            return Verdict.DEAD_LETTER
+        if blocks := self.blocks():
+            return Verdict.ACCEPTED_WITHOUT_DOSES if all(f.path.startswith("doses") for f in blocks) else Verdict.DEAD_LETTER
         return Verdict.ACCEPTED_WITH_WARNINGS if self.findings else Verdict.ACCEPTED
 
     def blocks(self) -> list[Finding]:
@@ -75,9 +79,9 @@ STRENGTH_DIMENSIONS = {"mass", "activity", "equivalent", "amount", "percent"}
 
 _CI_HEADING = re.compile(r"^[ \t\f]*(?:4[ .]*)?CONTRAINDICATIONS[ \t]*:?[ \t]*$", re.MULTILINE)
 _NEXT_HEADING = re.compile(
-    r"^[ \t\f]*(?:5[ .]+)?(?:BOXED WARNING|WARNINGS?|PRECAUTIONS|WARNINGS AND PRECAUTIONS|ADVERSE REACTIONS"
+    r"^[ \t\f]*(?:\d{1,2}[ .]+)?(?:BOXED WARNING|WARNINGS?|PRECAUTIONS|WARNINGS AND PRECAUTIONS|ADVERSE REACTIONS"
     r"|DRUG INTERACTIONS|OVERDOSAGE|DOSAGE AND ADMINISTRATION|INDICATIONS AND USAGE|DESCRIPTION"
-    r"|CLINICAL PHARMACOLOGY)[ \t]*:?[ \t]*$", re.MULTILINE)
+    r"|CLINICAL PHARMACOLOGY|HOW SUPPLIED[^\n.]{0,60})[ \t]*:?[ \t]*$", re.MULTILINE)
 # Older labels never say "boxed warning"; the box is only a "WARNING: SUBJECT IN CAPITALS" line.
 _BOXED = re.compile(r"(?i:boxed warning)|^[ \t\f]*WARNINGS?:[ \t]*[A-Z][A-Z ,/()-]{7,}$", re.MULTILINE)
 
@@ -85,8 +89,20 @@ _BOXED = re.compile(r"(?i:boxed warning)|^[ \t\f]*WARNINGS?:[ \t]*[A-Z][A-Z ,/()
 _KIDNEY = re.compile(r"clearance|\bcr\.?cl|\bcl\s?cr|gfr\b", re.IGNORECASE)
 KIDNEY_WORD_WITHIN = 60  # characters before the number
 
-CI_BLOCK_BELOW = Decimal("0.50")
-CI_WARN_BELOW = Decimal("0.80")
+CI_BLOCK_BELOW = Decimal("0.80")
+CI_WARN_BELOW = Decimal("0.95")
+# "[see Warnings and Precautions (5.7, 5.9)]" and "(5.1)" point elsewhere. A quote without them has lost nothing.
+_CROSS_REFERENCE = re.compile(r"[\[(]\s*(?:see\b[^\[\]()]*(?:\([^()]*\)[^\[\]()]*)*|\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*)[\])]", re.IGNORECASE)
+
+# "5.631 grams of fosfomycin tromethamine (equivalent to 3 grams of fosfomycin)": the first number is the weight of the salt.
+_EQUIVALENT_TO = re.compile(r"(?:(?!\.\s)[^;]){0,100}?\bequivalent\s+to\b", re.IGNORECASE)
+_WEIGHED = {"mass", "activity"}
+
+# "40 mg daily" is 40 mg/day. "0.5 mg twice daily" is not 0.5 mg/day, so no count may stand in between.
+_DAILY = re.compile(
+    r"(?:\s*(?:to|or|-|\u2013)\s*[\d.,]+\s*[A-Za-z]+(?:/[A-Za-z]+)?)?"
+    r"(?:\s+of(?:\s+(?!(?:once|twice|two|three|four|five|six|times?|every|each|divided)\b)[A-Za-z]+){1,4}?)?"
+    r"[\s-]*(?:total\s+daily\s+dose|(?:once\s+)?(?:daily|(?:a|per|each)\s+day))\b(?!\s+every)", re.IGNORECASE)
 
 
 def contraindications_span(text: str) -> tuple[int, int] | None:
@@ -128,6 +144,10 @@ class _Checker:
         else:
             self.quote(path, quote)
         words = _words(value)
+        if path.rpartition(".")[2].startswith("routes"):  # "taken orally" supports "oral"
+            words -= {w for w in words if w + "ly" in _words(quote)}
+            if not words and _words(value):
+                return
         # Joined as well as split: "contra-\nindicated" is one word, "BRAND- generic" is two.
         if not words or not words <= _words(quote) | _words(quote, join_hyphens=True):
             self.add("CIT-03", path, f"value {value!r} is not supported by its quote {quote[:120]!r}")
@@ -167,6 +187,11 @@ class _Checker:
                 return same_quantity(m.quantity, claim) or (
                     is_dose and m.diluted and same_quantity(Quantity(v, m.quantity.unit), claim))
 
+            def daily(m: Mention) -> bool:
+                q = m.quantity
+                per_day = Quantity(q.value, q.unit, q.per_value, f"{q.per_unit}/day" if q.per_unit else "day")
+                return is_dose and same_quantity(per_day, claim) and bool(_DAILY.match(quote, m.end))
+
             # Read the amount where the quote stands. Its denominator may be just outside the quote: "Each mL contains | 5 mg",
             # or "5 mg | /mL". Where a quote stands in several places, any reading may support a claim. But a bare
             # "5 mg" cannot support a strength of 5 mg if in one of those places the label says 5 mg/mL.
@@ -174,11 +199,55 @@ class _Checker:
             read = [m for m in self.doc_quantities if m.quantity.value == v and lookup(m.quantity.unit) == lookup(unit)
                     and any(a <= m.start < b for a, b in places)] or same_number
             hides = not is_dose and not per_unit and any(m.quantity.per_unit in CONCENTRATION for m in read)
-            if hides or not any(agrees(m) for m in read):
+            if hides or not (any(agrees(m) for m in read) or any(daily(m) for m in same_number)):
                 says = ", ".join(sorted({str(m.quantity) for m in read}))
                 self.add("UNIT-03", path, f"claimed {claim}, but the label says {says}: denominator differs")
         self.notation(path, quote)
         return v
+
+    def strength(self, path: str, value: Decimal, unit: str, per_value: str | None, per_unit: str | None, quote: str) -> None:
+        """A number that is on the label but is not the strength the product is sold by."""
+        mine = lookup(unit)
+        if mine.dimension not in _WEIGHED:
+            return
+        amount = value * mine.factor
+
+        def same_amount(q: Quantity) -> bool:
+            u = lookup(q.unit)
+            return u.dimension == mine.dimension and q.value * u.factor == amount
+
+        spans = self.src.places(quote)
+        here = [m for m in self.doc_quantities if same_amount(m.quantity) and any(a <= m.start < b for a, b in spans)]
+        if here and all(self.salt_weight(m, same_amount) for m in here):
+            self.add("STR-01", path, f"{value} {unit} is stated as equivalent to another amount: "
+                     "it is the weight of the salt, not the strength")
+
+        printed = [m.quantity for a, b in strength_places(self.src.text) for m in find_quantities(self.src.text[a:b])]
+        # "30 g" beside a strength in mg is the size of the tube, and "5 mg/kg" is a dose.
+        rivals = [q for q in printed if lookup(q.unit).dimension == mine.dimension and (q.per_unit is None or q.per_unit in CONCENTRATION)
+                  and (lookup(q.unit).canonical != "g" or mine.canonical == "g")]
+        rivals = rivals or [q for q in printed if lookup(q.unit).dimension == "percent"]
+        claim = Quantity(value, unit, parse_number(per_value) if per_value else None, per_unit)
+        if rivals and not any(same_amount(q) or equivalent(q, claim) for q in printed):
+            seen = ", ".join(sorted({str(q) for q in rivals})[:6])
+            self.add("STR-02", path, f"{claim} is not among the strengths in Dosage Forms, How Supplied and the package label ({seen})")
+
+    def patch_rate(self, path: str, form: str, value: str, unit: str, per_unit: str | None) -> None:
+        """A patch that releases 3.9 mg a day holds 36 mg. It is sold by the first number."""
+        if per_unit in ("day", "hour") or "transdermal" not in (form + self.src.text[:1500]).lower():
+            return
+        rates = {str(m.quantity) for a, b in strength_places(self.src.text) for m in find_quantities(self.src.text[a:b])
+                 if m.quantity.per_unit in ("day", "hour")}
+        if rates:
+            self.add("STR-03", path, f"{value} {unit} is not a rate, but the label gives this patch's strength as one ({', '.join(sorted(rates)[:6])})")
+
+    def salt_weight(self, m: Mention, same_amount) -> bool:
+        after = self.src.text[m.end:m.end + 260]
+        hit = _EQUIVALENT_TO.match(after)
+        if not hit:
+            return False
+        told = [n.quantity for n in find_quantities(after[hit.end():hit.end() + 80]) if lookup(n.quantity.unit).dimension in _WEIGHED]
+        return bool(told) and not any(same_amount(q) for q in told)
 
     def measures_patient(self, path: str, value: str, unit: str, at: Match) -> None:
         """A body weight or a kidney test result given as a dose. The number and unit are real, the meaning is not."""
@@ -235,7 +304,8 @@ class _Checker:
             return
         # Search inside the section: the same sentence often appears earlier, in Highlights.
         body = Source(self.src.text[slice(*section)])
-        want = {i for i, ch in enumerate(body.text) if ch.isalnum()}
+        elsewhere = {i for m in _CROSS_REFERENCE.finditer(body.text) for i in range(*m.span())}
+        want = {i for i, ch in enumerate(body.text) if ch.isalnum()} - elsewhere
         if not want:
             return
         if not quotes:
@@ -248,24 +318,89 @@ class _Checker:
             self.add("COV-02", "contraindications", f"quotes cover {ratio:.0%} of the section: possible truncation", sev)
 
 
+    def ndc_coverage(self, values: list[str]) -> None:
+        def products(raw: list[str]) -> set[str]:
+            out = set()
+            for n in raw:
+                with contextlib.suppress(ValueError):  # NDC-shaped, but not one
+                    out.add(product_ndc(n))
+            return out
+        text = self.src.text
+        printed = products([n for a, b in strength_places(text) for n in NDC_RE.findall(text[a:b])])
+        if left := printed - products(values):
+            self.add("COV-04", "products.ndcs", f"How Supplied or the package label also lists {', '.join(sorted(left)[:6])}")
+        given = {_code(n) for n in values}
+        a, b = bodies(text).get("supplied") or (0, 0)
+        sizes = {n for n in NDC_RE.findall(text[a:b]) if n.count("-") == 2 and _code(n) not in given and products([n]) <= products(values)}
+        if sizes:
+            self.add("COV-07", "products.ndcs", f"package sizes not listed: {', '.join(sorted(sizes)[:6])}", Severity.WARN)
+
+    def table_rows(self, products: list) -> None:
+        """The strengths printed next to a code, before and after it, must include its own. After a swap the first or last row shows it."""
+        held = []
+        for p in products:
+            held.append(set())
+            for g in p.ingredients:
+                with contextlib.suppress(UnitError, ValueError):  # reported elsewhere
+                    held[-1].add(Quantity(parse_number(g.value), g.unit, parse_number(g.per_value) if g.per_value else None, g.per_unit).canonical())
+        if len(products) < 2 or not all(p.ndcs for p in products):
+            return
+        a, b = bodies(self.src.text).get("supplied") or (0, 0)
+        part, known = self.src.text[a:b], set().union(*held)
+        marks = [(m.start(), _code(m.group())) for m in NDC_RE.finditer(part)]
+        marks += [(m.start, q) for m in find_quantities(part) if (q := m.quantity.canonical()) in known]
+        runs = [(is_code, {v for _, v in run}) for is_code, run in itertools.groupby(sorted(marks, key=lambda m: m[0]), key=lambda m: isinstance(m[1], str))]
+        for i, p in enumerate(products):
+            for j, n in enumerate(p.ndcs):
+                # Runs alternate between codes and amounts, so the runs on both sides of a code are the amounts next to it.
+                near = [set().union(*(amounts for _, amounts in (*runs[max(0, k - 1):k], *runs[k + 1:k + 2])))
+                        for k, (is_code, codes) in enumerate(runs) if is_code and _code(n.value) in codes]
+                if near and all(x and not x & held[i] for x in near):
+                    self.add("TAB-01", f"products[{i}].ndcs[{j}]", f"How Supplied prints {n.value} next to another product's strength, not next to its own")
+
+    def dose_coverage(self, found: int) -> None:
+        """An empty list must mean that the label prints no dose, not that the model gave none."""
+        if found:
+            return
+        span = bodies(self.src.text).get("dosage")
+        if span is None:
+            self.add("COV-05", "doses", "no dose extracted, and no dosage section found to confirm that there is none")
+        elif amounts := [str(m.quantity) for m in find_quantities(self.src.text[slice(*span)]) if lookup(m.quantity.unit).dimension != "percent"]:
+            self.add("COV-05", "doses", f"no dose extracted, but the dosage section prints {', '.join(dict.fromkeys(amounts[:6]))}")
+
+
+def _code(ndc: str) -> str:
+    try:
+        return normalise_ndc(ndc)
+    except ValueError:
+        return ndc
+
+
+def _name_words(s: str) -> set[str]:
+    return set(re.findall(r"[a-z]{4,}", s.lower()))  # not "20" or "usp", which many names share
+
+
 def _words(s: str, *, join_hyphens: bool = False) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", normalise(s, join_hyphens=join_hyphens)[0].lower()))
 
 
-def uncovered(text: str, spans: list[tuple[int, int]]) -> int:
-    """Count of non-space characters in text that no processed chunk covered."""
-    missing, pos = 0, 0
-    for s, e in sorted(spans):
-        missing += len(re.sub(r"\s", "", text[pos:max(pos, s)]))
-        pos = max(pos, e)
-    return missing + len(re.sub(r"\s", "", text[pos:]))
+def uncovered(text: str, spans: list[tuple[int, int]], needed: list[tuple[int, int]] | None = None) -> int:
+    """Count of non-space characters in the needed parts of the text (by default all of it) that no request covered."""
+    missing = 0
+    for pos, stop in needed or [(0, len(text))]:
+        for s, e in sorted(spans):
+            missing += len(re.sub(r"\s", "", text[pos:min(stop, max(pos, s))]))
+            pos = max(pos, e)
+        missing += len(re.sub(r"\s", "", text[pos:stop])) if pos < stop else 0
+    return missing
 
 
 def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
-           chunk_spans: list[tuple[int, int]] | None = None, drawn_boxes: list[str] | None = None,
+           unsent: int = 0, drawn_boxes: list[str] | None = None,
            conflicts: list[str] | None = None) -> Report:
     """Check an extraction. Never raises on bad model output: every failure becomes a finding.
 
+    unsent counts the characters a question needed that no request held (uncovered).
     drawn_boxes holds the text of boxes found as lines on the page (boxes.py), which the text itself does not show.
     conflicts names the fields on which the parts of a split label disagreed (chunker.merge).
     """
@@ -273,8 +408,8 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
 
     if stop_reason != "end_turn":
         c.add("ENV-01", "$", f"model stopped with {stop_reason!r}; the output is not complete")
-    if chunk_spans is not None and (n := uncovered(source_text, chunk_spans)):
-        c.add("ENV-03", "$", f"{n} source characters were never sent to the model")
+    if unsent:
+        c.add("ENV-03", "$", f"{unsent} source characters were never sent to the model")
     for name in conflicts or []:
         c.add("ENV-04", name, "parts of the label gave different answers")
     try:
@@ -285,6 +420,8 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
 
     if x.labeler:
         c.cited_text("labeler", x.labeler.value, x.labeler.quote)
+    head, line, _ = source_text.partition("----------")  # DailyMed prints "BRAND- active ingredients form", the company, then a line
+    title = head.lower() if line and len(head) <= TITLE_CHARS else ""
     if not x.products:
         c.add("COV-03", "products", "no products extracted")
     for i, p in enumerate(x.products):
@@ -296,13 +433,19 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
             c.cited_text(f"{base}.routes[{j}]", r.value, r.quote)
         for j, n in enumerate(p.ndcs):
             path = f"{base}.ndcs[{j}]"
-            c.cited_text(path, n.value, n.quote)
+            if n.quote == n.value and printed_in_pieces(n.value, source_text):
+                c.add("CIT-05", path, f"{n.value} is printed in two pieces, broken across a table column", Severity.WARN)
+            else:
+                c.cited_text(path, n.value, n.quote)
             try:
                 normalise_ndc(n.value)
             except ValueError as e:
                 c.add("NDC-01", path, str(e))
         if not p.ingredients:
             c.add("COV-03", f"{base}.ingredients", "no active ingredient extracted")
+        listed = [(g.name.lower(), g.value, g.unit, g.per_value, g.per_unit) for g in p.ingredients]
+        if twice := next((g for g in listed if listed.count(g) > 1), None):
+            c.add("COV-06", f"{base}.ingredients", f"{twice[0]} {twice[1]} {twice[2]} is listed twice: a second strength was probably misread")
         for j, g in enumerate(p.ingredients):
             path = f"{base}.ingredients[{j}]"
             c.quote(path, g.quote)
@@ -312,11 +455,18 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
                     c.add("UNIT-01", path, f"{g.unit} cannot express a strength")
                 elif v is not None:
                     c.unit_conflict(path, v, g.unit)
+                    c.strength(path, v, g.unit, g.per_value, g.per_unit, g.quote)
+                    c.patch_rate(path, p.dosage_form.value if p.dosage_form else "", g.value, g.unit, g.per_unit)
             except UnitError:
                 pass  # already reported by UNIT-01
             if not _words(g.name) <= _words(source_text):
                 c.add("CIT-03", path, f"ingredient {g.name!r} is not named in the source")
+            elif title and not any(w in title for w in _name_words(g.name)):  # part of a word is enough: aprepitant in fosaprepitant
+                c.add("STR-04", path, f"{g.name!r} is not in the label's title, which names the active ingredients: it is probably an inactive one")
 
+    c.ndc_coverage([n.value for p in x.products for n in p.ndcs])
+    c.table_rows(x.products)
+    c.dose_coverage(len(x.doses))
     for i, d in enumerate(x.doses):
         path = f"doses[{i}]"
         at = c.quote(path, d.quote)

@@ -30,3 +30,19 @@ def normalise_ndc(raw: str) -> str:
 
 def product_ndc(raw: str) -> str:
     return "-".join(normalise_ndc(raw).split("-")[:2])
+
+
+PIECES_WITHIN = 120
+_OPEN_PREFIX = re.compile(r"(?<![\d-])(\d{4,6})-(?!\d)")  # a labeler code whose product code is somewhere else
+
+
+def printed_in_pieces(ndc: str, text: str) -> bool:
+    """ "71610-" on one table line and "680-45" on the next are one code, when no other open prefix stands between them."""
+    labeler, _, rest = ndc.partition("-")
+    if "-" not in rest or ndc in text:
+        return False
+    for m in re.finditer(rf"(?<![\d-]){re.escape(rest)}(?![\d-])", text):
+        open_prefixes = _OPEN_PREFIX.findall(text[max(0, m.start() - PIECES_WITHIN):m.start()])
+        if open_prefixes and open_prefixes[-1] == labeler:
+            return True
+    return False

@@ -128,6 +128,23 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 39 | Asked for the parts of a unit one by one, the model invented `per m2` for plain mg doses | False alarm | Reading dead letters |
 | 40 | A correct drug name copied in different capitals (`Nystatin Cream` for `NYSTATIN CREAM`) was blocked as a false quote | False alarm | Reading dead letters |
 | 41 | A model server that was shutting down answered 503 while its health check still passed. The run sent it all 14 waiting labels and used up an attempt on each | Pipeline | 50-label run |
+| 42 | The weight of the salt was accepted as the strength: 23.75 mg metoprolol succinate for the 25 mg tablet, 5.631 g fosfomycin tromethamine for the 3 g sachet | **Escape** | Trial of prompt v7 |
+| 43 | A label that lost its whole Hypocalcemia contraindication was accepted, because the rule blocked only below 50% coverage | **Escape** | Trial of prompt v7 |
+| 44 | A repackager's second product code was missed and nothing noticed | **Escape** | Trial of prompt v7 |
+| 45 | `40 mg daily` recorded as 40 mg/day was blocked, because only `40 mg/day` and `40 mg per day` were understood | False alarm | Trial of prompt v7 |
+| 46 | The heading "How Supplied" did not end the contraindications section, so coverage was measured over too much text | False alarm | The prompt's own example |
+| 47 | One PDF's text held NUL characters, which PostgreSQL refuses, so none of the batch was loaded | Pipeline | Loading fresh labels |
+| 48 | A patch's drug content was accepted as its strength: 36 mg of oxybutynin, where the label sells it as 3.9 mg/day | **Escape** | 50 fresh labels |
+| 49 | `2.5 mg twice daily` recorded as 2.5 mg/day. Rightly blocked, but the label prints the answer, so a person was not needed | Needless block | 50 fresh labels |
+| 50 | The planted error "product left out" left the product's code on another product, which no real omission does, so rule COV-04 could never catch it | Test | 0 of 8 after the rule was added |
+| 51 | A record with an empty dose list was fully accepted, though the label gives doses: fentanyl injection was one of 2 in 20 | **Escape** | Building `accepted_without_doses` |
+| 52 | The scorer called `5 g per packet`, `1 gram vial` and `150 mg vial` wrong, because the key gives 5 g/5 g, 330 mg/mL and 150 mg/5 mL. The first fix also forgave `10 mg` for a 10 mg/mL liquid | Benchmark | 50 fresh labels; the second part by replaying old runs |
+| 53 | A 10 gram bulk vial was released as a second 1 gram vial. The key does not list the bulk vial, so the score did not see it either | **Escape** | Review by eye (4.4) |
+| 54 | A correct NDC was blocked as a false quote when a table column broke it in two, `71610-` and `680-45` | False alarm | Reading dead letters |
+| 55 | The first version of the table rule compared a code only with its own line. It caught 0 of 3 swapped rows on real labels, which print the strength above the code | Check that missed | Swapping rows in real records |
+| 56 | The first version of the inactive-ingredient rule blocked fosaprepitant and valacyclovir, whose keys name aprepitant and acyclovir | False alarm | Checking against the key |
+| 57 | While updating the figures, the assistant printed a report with the reasons for about 40 blocked **test** labels. The rule is totals only | Process | Noticed at once |
+| 58 | **Open.** The scorer called 7 of 28 released records wrong, and all 7 say what the label says: base against salt, percent against mg/mL, vial against mixed liquid, one tablet split in two, and one key that is wrong by a factor of ten | Benchmark | 50 more unseen labels |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -143,12 +160,25 @@ label: now 273 of 273. Tests: `test_a_denominator_may_come_first_and_cannot_be_d
 unit as printed, `mg/5 mL`, and code splits it.
 **40.** For names, labeler, form and route, a difference in capitals only is now a warning, CIT-04. **41.** A 503 from the local server now stops the run at once.
 Test: `test_a_server_that_is_shutting_down_stops_the_run_though_its_health_check_passes`. The script that started a new server before the old one had closed was fixed too.
+**42.** Rules STR-01 and STR-02. With them, fault injection catches 36 of 45 wrong facts with a real quote on the development labels; before, 10 of 46. **43.** COV-02 now
+blocks below 80% and leaves out cross-references. **44.** Rule COV-04. **45.** Those wordings now count, but `twice daily` does not. **46.** The heading list was extended. **47.** They become `\ufffd`, one for one, when the PDF is read. Test: `test_nul_in_a_pdf_is_replaced`.
+**48.** Rule STR-03. Test: `test_a_patch_is_sold_by_its_rate_not_by_what_it_holds`. **49.** Repair FIX-03. Test: `test_a_time_the_label_does_not_print_is_removed`.
+**50.** The fault now removes the code too. The old fault is kept under its true name, `strength_omitted`, and is still never caught.
+**51.** Rule COV-05. Test: `test_no_doses_is_accepted_only_when_the_dosage_section_prints_none`.
+**52.** The label must prove what the container holds, and only for dry products. Test: `test_a_vial_strength_counts_only_when_the_label_proves_what_the_vial_holds`.
+**53.** Rule COV-06. Test: `test_the_same_strength_twice_on_one_product_is_a_misreading`.
+**54.** Warning CIT-05. Test: `test_an_ndc_broken_across_a_table_column_is_accepted_with_a_warning`.
+**55.** The strengths printed before and after a code are compared, however many lines away. Test: `test_a_code_paired_with_another_rows_strength_is_blocked`.
+**56.** Part of a word in the title is enough. Test: `test_an_inactive_ingredient_listed_as_active_is_blocked`.
+**57.** The stored report was cut down to totals. Rules TAB-01 and STR-04 were written before it was seen, and later rules use development labels only.
+Bugs 42 to 44 were in the rules all along. Earlier runs accepted too few labels to show them.
 
 ## Open
 
 | Issue | Direction | Plan |
 |---|---|---|
-| Correctly quoted wrong fact passes every rule | Escape | 4.1, 4.4 |
-| Omitted product passes | Escape | 4.2 |
+| Correctly quoted wrong fact can still pass when it is not a strength, or when the label does not list its strengths | Escape | 4.4 |
+| Omitted product passes when its product code is not printed under How Supplied or on the package label | Escape | 4.2 |
+| Omitted strength passes when every product code is there. Seen once in 50 fresh labels: a 20 mg syringe of the same 5 mg/g gel. A rule was tried and dropped: it caught 8 of 18 and blocked 23 of 47 correct records | Escape | 4.4 |
 | Contraindications heading not found: 14 of 473 test labels | Escape | Phase 4 |
 | The stand-in for a perfect answer still omits something on 47 of 436 accepted test labels, mostly contraindications, dosage form and strength. The stand-in is a simple text search, so a model may do better, but the 2% gate is unproven | Benchmark | Before 5.1 |

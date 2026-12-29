@@ -64,7 +64,7 @@ CREATE TABLE pipeline.jobs (
   run_id       bigint NOT NULL REFERENCES pipeline.runs,
   document_id  bigint NOT NULL REFERENCES pipeline.documents,
   state        text NOT NULL DEFAULT 'queued'
-               CHECK (state IN ('queued', 'running', 'waiting', 'accepted', 'dead_letter')),
+               CHECK (state IN ('queued', 'running', 'waiting', 'accepted', 'accepted_without_doses', 'dead_letter')),
   attempt      int NOT NULL DEFAULT 0,              -- also the fencing token, see claim_jobs
   available_at timestamptz NOT NULL DEFAULT now(),
   locked_by    text,
@@ -83,10 +83,10 @@ CREATE TABLE pipeline.chunks (
   job_id           bigint NOT NULL REFERENCES pipeline.jobs,
   document_text_id bigint NOT NULL REFERENCES pipeline.document_texts,
   ordinal          int NOT NULL CHECK (ordinal >= 0),
-  start_char       int NOT NULL CHECK (start_char >= 0),
-  end_char         int NOT NULL,
+  question         text NOT NULL CHECK (question IN ('products', 'warnings', 'doses')),
+  spans            int4multirange NOT NULL,           -- the characters of the text that were sent
   UNIQUE (job_id, ordinal),
-  CHECK (end_char > start_char)
+  CHECK (NOT isempty(spans) AND lower(spans) >= 0)
 );
 
 -- Append-only: one row per API response, including failures. Cost and latency come from here.
@@ -120,7 +120,7 @@ CREATE TABLE pipeline.extractions (
   attempt         int NOT NULL,
   payload         jsonb NOT NULL,
   ruleset_version text,
-  verdict         text CHECK (verdict IN ('accepted', 'accepted_with_warnings', 'dead_letter')),
+  verdict         text CHECK (verdict IN ('accepted', 'accepted_with_warnings', 'accepted_without_doses', 'dead_letter')),
   verified_at     timestamptz,
   UNIQUE (job_id, attempt),
   CHECK ((verdict IS NULL) = (verified_at IS NULL) AND (verdict IS NULL) = (ruleset_version IS NULL))
@@ -148,7 +148,7 @@ CREATE TABLE pipeline.dead_letters (
   reason        text NOT NULL CHECK (reason IN (
                   'fetch_failed', 'parse_failed', 'input_too_large', 'rate_limited', 'api_error',
                   'refusal', 'output_truncated', 'schema_invalid', 'batch_expired',
-                  'guardrail_block', 'attempts_exhausted', 'budget_exceeded')),
+                  'guardrail_block', 'doses_withheld', 'attempts_exhausted', 'budget_exceeded')),
   detail        jsonb NOT NULL DEFAULT '{}',
   status        text NOT NULL DEFAULT 'open'
                 CHECK (status IN ('open', 'requeued', 'corrected', 'discarded')),
@@ -246,6 +246,18 @@ BEGIN
   WHERE id = p_job;
 END $$;
 
+-- Everything but the doses passed. The checked facts are released with the doses marked as missing (see
+-- released_extractions), and a dead letter asks a person for the doses.
+CREATE FUNCTION pipeline.accept_without_doses(p_job bigint, p_worker text, p_attempt int, p_detail jsonb)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pipeline, pg_temp AS $$
+BEGIN
+  PERFORM owned_job(p_job, p_worker, p_attempt);
+  INSERT INTO dead_letters (job_id, extraction_id, attempt, reason, detail)
+  VALUES (p_job, (SELECT id FROM extractions WHERE job_id = p_job AND attempt = p_attempt), p_attempt, 'doses_withheld', p_detail);
+  UPDATE jobs SET state = 'accepted_without_doses', locked_by = NULL, lease_until = NULL, updated_at = now()
+  WHERE id = p_job;
+END $$;
+
 -- Retryable failures back off exponentially (30 s doubling to 1 h, plus up to 20% jitter) until
 -- max_attempts. Everything else goes straight to the dead-letter queue. Returns the new state.
 CREATE FUNCTION pipeline.fail_job(p_job bigint, p_worker text, p_attempt int, p_reason text,
@@ -302,6 +314,14 @@ BEGIN
     RAISE EXCEPTION 'job % accepted without a verified extraction free of blocking findings', cur.id
       USING ERRCODE = 'LP003';
   END IF;
+  IF cur.state = 'accepted_without_doses' AND NOT EXISTS (
+      SELECT 1 FROM extractions e JOIN dead_letters d ON d.extraction_id = e.id AND d.reason = 'doses_withheld' AND d.status <> 'requeued'
+      WHERE e.job_id = cur.id AND e.attempt = cur.attempt AND e.verdict = 'accepted_without_doses'
+        AND NOT EXISTS (SELECT 1 FROM findings f WHERE f.extraction_id = e.id AND f.severity = 'block'
+                        AND f.path NOT LIKE 'doses%')) THEN
+    RAISE EXCEPTION 'job % released without doses, but another field is blocked or no dead letter asks for the doses', cur.id
+      USING ERRCODE = 'LP003';
+  END IF;
   IF cur.state = 'dead_letter' AND NOT EXISTS (
       SELECT 1 FROM dead_letters d WHERE d.job_id = cur.id AND d.status <> 'requeued') THEN
     RAISE EXCEPTION 'job % is dead-lettered without a dead letter', cur.id USING ERRCODE = 'LP003';
@@ -331,7 +351,7 @@ BEGIN
   v_extraction := CASE TG_TABLE_NAME WHEN 'findings' THEN (to_jsonb(NEW)->>'extraction_id')::bigint
                                      ELSE (to_jsonb(NEW)->>'id')::bigint END;
   IF EXISTS (SELECT 1 FROM extractions e JOIN jobs j ON j.id = e.job_id
-             WHERE e.id = v_extraction AND j.state = 'accepted') THEN
+             WHERE e.id = v_extraction AND j.state IN ('accepted', 'accepted_without_doses')) THEN
     RAISE EXCEPTION 'extraction % is already accepted; re-verify it in a new run', v_extraction
       USING ERRCODE = 'LP004';
   END IF;
@@ -347,19 +367,33 @@ CREATE TRIGGER extractions_frozen BEFORE UPDATE ON pipeline.extractions
 ------------------------------------------------------------------------------------------------
 -- The only relation consumers may read. Dead-lettered data appears only after a named person
 -- corrected it, and is labelled as such.
+-- Missing doses are said three times: in the columns missing and notice, and inside the payload, so a copy of the JSON alone still
+-- says it. There "doses" is null, never an empty list: an empty list means that the dosage section prints no amount with a unit.
+CREATE FUNCTION pipeline.doses_missing_notice() RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT 'DOSES MISSING. The doses on this label could not be verified and were left out. Do not read this record as complete: look up the doses in the label itself.'
+$$;
 CREATE VIEW pipeline.released_extractions AS
-SELECT j.run_id, j.document_id, e.payload, e.verdict, 'verified' AS provenance, e.verified_at AS released_at
+SELECT j.run_id, j.document_id, e.payload, e.verdict, 'verified' AS provenance, e.verified_at AS released_at,
+       '{}'::text[] AS missing, NULL::text AS notice
 FROM pipeline.jobs j JOIN pipeline.extractions e ON e.job_id = j.id AND e.attempt = j.attempt
 WHERE j.state = 'accepted'
 UNION ALL
-SELECT j.run_id, j.document_id, d.corrected_payload, NULL, 'human_corrected', d.resolved_at
+SELECT j.run_id, j.document_id,
+       e.payload || jsonb_build_object('doses', NULL, 'missing', jsonb_build_object('doses', pipeline.doses_missing_notice())),
+       e.verdict, 'verified', e.verified_at, '{doses}', pipeline.doses_missing_notice()
+FROM pipeline.jobs j JOIN pipeline.extractions e ON e.job_id = j.id AND e.attempt = j.attempt
+WHERE j.state = 'accepted_without_doses'
+  AND NOT EXISTS (SELECT 1 FROM pipeline.dead_letters d WHERE d.job_id = j.id AND d.status = 'corrected')
+UNION ALL
+SELECT j.run_id, j.document_id, d.corrected_payload, NULL, 'human_corrected', d.resolved_at, '{}', NULL
 FROM pipeline.jobs j JOIN pipeline.dead_letters d ON d.job_id = j.id
-WHERE j.state = 'dead_letter' AND d.status = 'corrected';
+WHERE j.state IN ('dead_letter', 'accepted_without_doses') AND d.status = 'corrected';
 
--- A run is finished when in_flight = 0. total always equals the other three added together.
+-- A run is finished when in_flight = 0. total always equals the other four added together.
 CREATE VIEW pipeline.run_reconciliation AS
 SELECT r.id AS run_id, r.name, count(j.id) AS total,
        count(j.id) FILTER (WHERE j.state = 'accepted') AS accepted,
+       count(j.id) FILTER (WHERE j.state = 'accepted_without_doses') AS accepted_without_doses,
        count(j.id) FILTER (WHERE j.state = 'dead_letter') AS dead_letter,
        count(j.id) FILTER (WHERE j.state IN ('queued', 'running', 'waiting')) AS in_flight,
        (SELECT coalesce(sum(c.cost_usd), 0) FROM pipeline.model_calls c JOIN pipeline.jobs k ON k.id = c.job_id
@@ -397,7 +431,8 @@ GRANT INSERT ON pipeline.documents, pipeline.document_texts, pipeline.chunks, pi
 GRANT UPDATE (ruleset_version, verdict, verified_at) ON pipeline.extractions TO labelproof_worker;
 GRANT EXECUTE ON FUNCTION
   pipeline.claim_jobs, pipeline.renew_lease, pipeline.wait_for_batch, pipeline.resume_batch_job,
-  pipeline.accept_job, pipeline.fail_job TO labelproof_worker;
+  pipeline.accept_job, pipeline.accept_without_doses, pipeline.fail_job TO labelproof_worker;
+GRANT EXECUTE ON FUNCTION pipeline.doses_missing_notice TO labelproof_worker, labelproof_scorer;
 GRANT USAGE ON SCHEMA evals TO labelproof_scorer;
 GRANT SELECT ON evals.answer_keys TO labelproof_scorer;
 GRANT SELECT, INSERT ON evals.scores TO labelproof_scorer;

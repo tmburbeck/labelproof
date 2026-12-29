@@ -81,6 +81,12 @@ def _cuts_token(text: str, start: int, end: int) -> bool:
     return joined(start) or joined(end)
 
 
+def _without_stop(quote: str) -> str | None:
+    """A model ends "None" with a full stop the label does not print. Only that last stop may go."""
+    q = quote.rstrip()
+    return q[:-1] if q.endswith(".") and q[:-1][-1:].isalpha() else None
+
+
 class Source:
     """A source document prepared once for many quote lookups."""
 
@@ -89,6 +95,9 @@ class Source:
         self._norm, self._index = normalise(text)
 
     def find(self, quote: str) -> Match | None:
+        return self._find(quote) or (self._find(short) if (short := _without_stop(quote)) else None)
+
+    def _find(self, quote: str) -> Match | None:
         if not quote.strip():
             return None
         hit = self._scan(self.text, quote.strip())
@@ -107,6 +116,9 @@ class Source:
 
     def places(self, quote: str) -> list[tuple[int, int]]:
         """Every place the quote stands without cutting a token, as offsets into the original text."""
+        return self._places(quote) or (self._places(short) if (short := _without_stop(quote)) else [])
+
+    def _places(self, quote: str) -> list[tuple[int, int]]:
         needle, out = normalise(quote)[0].strip(), []
         at = self._norm.find(needle) if needle else -1
         while at != -1:

@@ -13,14 +13,21 @@ from http.client import HTTPException
 
 import psycopg
 from psycopg.types.json import Jsonb
+from psycopg.types.multirange import Int4Multirange
+from psycopg.types.range import Int4Range
 
 from labelproof import chunker, prompt
 from labelproof.client import CallFailed, Reply, spend_guard
-from labelproof.guardrails import RULESET_VERSION, Verdict, verify
+from labelproof.guardrails import RULESET_VERSION, Verdict, uncovered, verify
+from labelproof.repair import repair
+from labelproof.sections import pick
 
 BREAKER_AFTER = 50
 BREAKER_RATE = 0.5
 STOPPED = {"max_tokens": "output_truncated", "refusal": "refusal", "schema_enforcement_failed": "schema_invalid"}
+
+
+Spans = list[tuple[int, int]]
 
 
 class RunMismatch(RuntimeError):
@@ -71,6 +78,10 @@ def start_run(conn: psycopg.Connection, client, name: str, split: str, *, limit:
              Jsonb(_settings(client) | {"uncommitted_changes": dirty, "split": split}))).fetchone()[0]
         conn.cursor().executemany("INSERT INTO pipeline.jobs (run_id, document_id) VALUES (%s, %s)", [(run, t[0]) for t in texts])
     return run
+
+
+def _body(text: str, spans: Spans) -> str:
+    return prompt.GAP.join(text[a:b] for a, b in spans)
 
 
 @dataclass
@@ -146,50 +157,63 @@ class Worker:
         if row is None:
             raise CallFailed("parse_failed", "no text stored for this document", False)
         text_id, text, boxes = row
-        chunks = self._chunks(job, text_id, text)
+        wanted = {q: pick(text, q, boxes) or [(0, len(text))] for q in prompt.QUESTIONS}
+        chunks = self._chunks(job, text_id, text, wanted)
         parts = []
-        for n, (chunk, a, b) in enumerate(chunks, 1):
+        for chunk, question, spans, n, total in chunks:
             self.conn.execute("SELECT pipeline.renew_lease(%s, %s, %s, make_interval(secs => %s))", (job, self.name, attempt, self.lease_s))
-            raw = self._call(job, attempt, chunk, prompt.user_message(text[a:b], n, len(chunks)))
+            raw = self._call(job, attempt, chunk, question, prompt.user_message(_body(text, spans), n, total))
             try:
-                parts.append(prompt.read(raw))
+                parts.append(prompt.read(raw, question))
             except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as e:
                 raise CallFailed("schema_invalid", str(e)[:300], True) from e
         merged, conflicts = chunker.merge(parts)
+        repairs = repair(merged, text, boxes)
         payload = merged.model_dump()
-        report = verify(payload, text, chunk_spans=[(a, b) for _, a, b in chunks], drawn_boxes=boxes, conflicts=conflicts)
+        unsent = sum(uncovered(text, [s for _, asked, spans, *_ in chunks if asked == q for s in spans], need) for q, need in wanted.items())
+        report = verify(payload, text, unsent=unsent, drawn_boxes=boxes, conflicts=conflicts)
+        report.findings += repairs
         return self._finish(job, attempt, payload, report)
 
-    def _chunks(self, job: int, text_id: int, text: str) -> list[tuple[int, int, int]]:
-        def stored() -> list[tuple[int, int, int]]:
-            return self.conn.execute("SELECT id, start_char, end_char FROM pipeline.chunks WHERE job_id = %s ORDER BY ordinal",
-                                     (job,)).fetchall()
+    def _chunks(self, job: int, text_id: int, text: str, wanted: dict[str, Spans]) -> list[tuple[int, str, Spans, int, int]]:
+        """(chunk id, question, spans, n, of how many for this question): one request each."""
+        def stored() -> list[tuple[int, str, Spans, int, int]]:
+            return [(i, q, [(r.lower, r.upper) for r in spans], n, total) for i, q, spans, n, total in self.conn.execute(
+                "SELECT id, question, spans, row_number() OVER w, count(*) OVER (PARTITION BY question) FROM pipeline.chunks "
+                "WHERE job_id = %s WINDOW w AS (PARTITION BY question ORDER BY ordinal) ORDER BY ordinal", (job,)).fetchall()]
         if found := stored():
             return found  # a retry sends exactly what the first attempt sent
         limit = self.client.input_limit
 
-        def fits(a: int, b: int) -> bool:
-            return self.client.count(prompt.SYSTEM, prompt.user_message(text[a:b], 99, 99)) <= limit
+        def fits(question: str, spans: Spans) -> bool:
+            return self.client.count(prompt.SYSTEMS[question], prompt.user_message(_body(text, spans), 99, 99)) <= limit
 
+        requests: list[tuple[str, Spans]] = []
         try:
-            spans = chunker.split(text, fits)
+            for q, spans in wanted.items():
+                if fits(q, spans):
+                    requests.append((q, spans))
+                    continue
+                for a, b in spans:
+                    requests += [(q, [(a + s, a + e)]) for s, e in
+                                 chunker.split(text[a:b], lambda s, e, a=a, q=q: fits(q, [(a + s, a + e)]))]
         except chunker.TooLarge as e:
             raise CallFailed("input_too_large", str(e), False) from e
         except (OSError, ValueError, KeyError, HTTPException) as e:  # the token counter is a server call
             raise CallFailed("api_error", f"counting tokens: {type(e).__name__}: {e}", True) from e
         with self.conn.transaction():
-            for n, (a, b) in enumerate(spans):
-                self.conn.execute("INSERT INTO pipeline.chunks (job_id, document_text_id, ordinal, start_char, end_char) "
-                                  "VALUES (%s, %s, %s, %s, %s)", (job, text_id, n, a, b))
+            for n, (q, spans) in enumerate(requests):
+                self.conn.execute("INSERT INTO pipeline.chunks (job_id, document_text_id, ordinal, question, spans) VALUES (%s, %s, %s, %s, %s)",
+                                  (job, text_id, n, q, Int4Multirange([Int4Range(*s) for s in spans])))
         return stored()
 
-    def _call(self, job: int, attempt: int, chunk: int, user: str) -> str:
+    def _call(self, job: int, attempt: int, chunk: int, question: str, user: str) -> str:
         if self.budget > 0:
             spent = self.conn.execute("SELECT cost_usd FROM pipeline.run_reconciliation WHERE run_id = %s", (self.run_id,)).fetchone()[0]
             if spent >= self.budget:
                 raise CallFailed("budget_exceeded", f"${spent} spent of ${self.budget}", False)
         try:
-            reply = self.client.call(prompt.SYSTEM, user, prompt.SCHEMA)
+            reply = self.client.call(prompt.SYSTEMS[question], user, prompt.SCHEMAS[question])
         except CallFailed as e:
             self._log(job, attempt, chunk, e.reply)
             raise
@@ -219,10 +243,13 @@ class Worker:
                 self.conn.cursor().executemany(
                     "INSERT INTO pipeline.findings (extraction_id, rule, severity, path, message) VALUES (%s, %s, %s, %s, %s)",
                     [(x, f.rule, f.severity.value, f.path, f.message.replace("\0", "\ufffd")) for f in report.findings])
+                rules = sorted({f.rule for f in report.blocks()})
+                if report.verdict is Verdict.ACCEPTED_WITHOUT_DOSES:
+                    self.conn.execute("SELECT pipeline.accept_without_doses(%s, %s, %s, %s)", (job, self.name, attempt, Jsonb({"rules": rules})))
+                    return report.verdict.value, "DOSES MISSING: " + ", ".join(rules)
                 if report.verdict is not Verdict.DEAD_LETTER:
                     self.conn.execute("SELECT pipeline.accept_job(%s, %s, %s)", (job, self.name, attempt))
                     return "accepted", ", ".join(sorted({f.rule for f in report.findings}))
-                rules = sorted({f.rule for f in report.blocks()})
                 self._fail(job, attempt, CallFailed("guardrail_block", ", ".join(rules), False), {"rules": rules})
                 return "dead_letter", ", ".join(rules)
         except psycopg.DataError as e:  # PostgreSQL cannot store NUL characters in JSON
@@ -237,7 +264,7 @@ class Worker:
         """Stop when most of the first 50 finished jobs failed: the prompt or model is broken, not the labels."""
         n, dead = self.conn.execute(
             """SELECT count(*), count(*) FILTER (WHERE state = 'dead_letter') FROM
-               (SELECT state FROM pipeline.jobs WHERE run_id = %s AND state IN ('accepted', 'dead_letter')
+               (SELECT state FROM pipeline.jobs WHERE run_id = %s AND state IN ('accepted', 'accepted_without_doses', 'dead_letter')
                 ORDER BY updated_at LIMIT %s) f""", (self.run_id, BREAKER_AFTER)).fetchone()
         waiting = self.conn.execute("SELECT EXISTS (SELECT 1 FROM pipeline.jobs WHERE run_id = %s AND state = 'queued')",
                                     (self.run_id,)).fetchone()[0]

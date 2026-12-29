@@ -111,3 +111,48 @@ def test_cli_reports_regression(tmp_path, case, good):
     row["extraction"]["products"][0]["ndcs"] = []
     r = cli(tmp_path, case, row, "--gate", "--baseline", tmp_path / "base.json")
     assert r.returncode == 1 and "ndc F1 fell from 1.000" in r.stdout
+
+
+def test_records_without_doses_are_counted_apart_and_their_errors_still_count(case, good):
+    part = copy.deepcopy(good)
+    part["doses"][0]["quote"] = "not on the label"
+    part["products"][0]["ingredients"][0].update(value="125", per_value=None, per_unit=None, quote="125 mcg")
+    r = score_run([{**case, "doc_id": k} for k in ("full", "part")], {"full": {"extraction": good}, "part": {"extraction": part}})
+    v = r["verification"]
+    assert r["outcomes"] == {"accepted": 1, "accepted_without_doses": 1, "dead_letter": 0, "no_output": 0}
+    assert (v["accept_rate"], v["without_doses_rate"], v["silent_wrong_docs"], v["silent_wrong_rate"]) == (0.5, 0.5, 1, 0.5)
+
+
+TABLE = "Vial Amount of Approximate Available\nSize Diluent Concentration Volume\n{size} 2.5 mL 330 mg/mL {volume}\n"
+
+
+@pytest.mark.parametrize(("key", "said", "line", "ok"), [
+    (("330", "mg", "1", "mL"), ("1", "g"), "1 gram* per vial\n" + TABLE.format(size="1 gram", volume="3 mL"), True),
+    (("150", "mg", "5", "mL"), ("150", "mg"), "Single dose glass vial containing 150 mg of digoxin", True),
+    (("150", "mg", "5", "mL"), ("0.15", "g"), "Digoxin for Injection 150 mg per vial", True),
+    (("5", "g", "5", "g"), ("5", "g"), "For oral suspension: 5 g per packet", True),
+    # the label never says what a vial holds
+    (("330", "mg", "1", "mL"), ("1", "g"), "A 1 gram dose.\n" + TABLE.format(size="1 gram", volume="3 mL"), False),
+    (("150", "mg", "5", "mL"), ("150", "mg"), "Give 150 mg once.", False),
+    # a vial holds 1 gram, but the mixing table does not multiply up to it, or is missing, or is for another size
+    (("330", "mg", "1", "mL"), ("1", "g"), "1 gram per vial\n" + TABLE.format(size="1 gram", volume="6 mL"), False),
+    (("330", "mg", "1", "mL"), ("1", "g"), "1 gram per vial. Mixed, it is 330 mg/mL.", False),
+    (("330", "mg", "1", "mL"), ("1", "g"), "1 gram per vial\n" + TABLE.format(size="500 mg", volume="3 mL"), False),
+    # what is per vial is a concentration, or another amount
+    (("330", "mg", "1", "mL"), ("330", "mg"), "330 mg/mL per vial", False),
+    (("150", "mg", "5", "mL"), ("15", "mg"), "150 mg per vial, 15 mg", False)])
+def test_a_vial_strength_counts_only_when_the_label_proves_what_the_vial_holds(case, good, key, said, line, ok):
+    case["text"] = "digoxin\n" + line
+    case["gold"]["dosage_forms"] = ["INJECTION, POWDER, FOR SOLUTION"]
+    case["gold"]["ingredients"] = [dict(zip(("value", "unit", "per_value", "per_unit"), key, strict=True), names=["digoxin"])]
+    good["products"][0]["ingredients"][0].update(value=said[0], unit=said[1], per_value=None, per_unit=None)
+    assert (statuses(case, good) == ["correct"]) is ok
+    case["gold"]["dosage_forms"] = ["INJECTION, SOLUTION"]  # a liquid is sold by its concentration
+    assert statuses(case, good) != ["correct"]
+
+
+def test_another_companys_ndc_printed_in_two_pieces_is_not_a_hallucination(case, good):
+    good["products"][0]["ndcs"].append({"value": "71610-680-45", "quote": "71610-680-45"})
+    assert "spurious_ungrounded" in statuses(case, good, "ndc")
+    case["text"] += "\nCount 5 mg\n71610-\n45 680-45\n"
+    assert statuses(case, good, "ndc") == ["correct", "spurious_grounded"]

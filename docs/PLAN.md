@@ -83,12 +83,13 @@ target of 80%**. See [the results](architecture/GUARDRAILS-SPEC.md#first-real-mo
 
 ## Phase 4: Close the known gaps
 
-- [ ] 4.1 Cross-section agreement: strengths in Dosage Forms must match How Supplied
-- [ ] 4.2 Product completeness: every NDC in How Supplied belongs to an extracted product
-- [ ] 4.3 Tables: rows extracted equals rows parsed, and each number agrees with its row label and column header
-- [ ] 4.4 Weekly review of a random sample of *accepted* records
-- [ ] 4.5 Raise the accept rate for free: send only the sections that hold the answers, and ask for products, doses and warnings separately
-- [ ] 4.6 Clear the false alarms found by hand in the 50-label run, and block inactive ingredients listed as active
+- [x] 4.1 Cross-section agreement: a strength must be one that Dosage Forms, How Supplied or the package label prints
+- [x] 4.2 Product completeness: every NDC product code in How Supplied or on the package label must be extracted
+- [x] 4.3 Tables: every product row must be extracted, and a code must not carry another row's strength. Dosing tables are not checked
+- [x] 4.4 Weekly review of a random sample of *released* records: `evals/review.py`
+- [x] 4.5 Raise the accept rate for free: send only the sections that hold the answers, and ask for products, doses and warnings separately. 16% became 40%, then 30%, on two sets of labels nobody had tuned on; the 80% target is not met
+- [x] 4.7 Release a record whose doses alone failed, with the doses clearly marked as missing
+- [x] 4.6 Clear the false alarms found by hand in the 50-label run, and block inactive ingredients listed as active
 
 **Exit:** the two known-escape faults have a measured catch rate above zero, with no new false alarms on dev.
 

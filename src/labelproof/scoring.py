@@ -19,8 +19,8 @@ from pydantic import ValidationError
 
 from .guardrails import RULESET_VERSION, Verdict, _words, verify
 from .models import Extraction
-from .ndc import NDC_RE, product_ndc
-from .units import Quantity, UnitError, equivalent, find_quantities, lookup, parse_number
+from .ndc import NDC_RE, printed_in_pieces, product_ndc
+from .units import Mention, Quantity, UnitError, equivalent, find_quantities, lookup, parse_number
 
 CORRECT = "correct"
 MISSING = "missing"
@@ -33,6 +33,15 @@ UNANSWERABLE = "unanswerable"  # in the key, but absent from the text the pipeli
 WRONG = {UNIT_ERROR, VALUE_ERROR, SPURIOUS_UNGROUNDED}
 CI_RECALL_FLOOR = 0.90
 FIELDS = ("ingredient_strength", "ndc", "labeler", "dosage_form", "route", "boxed_warning")
+
+
+_CONTAINER = r"(?:vials?|packets?|sachets?|pouch(?:es)?|ampu?ls?|ampoules?)\b"
+_KIND = r"(?:[A-Za-z-]+\s+){0,4}?"  # "single dose glass"
+_PER_CONTAINER = re.compile(rf"[*\u2020]?\s*(?:[A-Za-z][A-Za-z\s-]{{0,40}}?\s)?(?:per|in\s+each)\s+{_KIND}{_CONTAINER}", re.IGNORECASE)
+_CONTAINER_HOLDS = re.compile(rf"\b{_CONTAINER}\s+(?:that\s+)?contain(?:s|ing)\s+$", re.IGNORECASE)
+_ENDS_IN_CONTAINER = re.compile(rf"{_CONTAINER}$", re.IGNORECASE)  # "150 mg per vial" is read as one amount, "per vial" included
+MIX_TOLERANCE = Decimal("0.02")  # mixing tables round: 330 mg/mL x 3 mL = 990 mg for a 1 gram vial
+MIX_NEAR = 80
 
 
 @dataclass(frozen=True)
@@ -59,9 +68,45 @@ def _same_ingredient(predicted: str, names: list[str]) -> bool:
         p and (p <= _words(n) or _words(n) <= p) for n in names)
 
 
-def _score_strengths(gold: list[dict], x: Extraction, text: str) -> list[Item]:
+def _container_holds(text: str, mentions: list[Mention], key: Quantity, said: Quantity) -> bool:
+    """ "1 gram" for a key of 330 mg/mL is right only if the label proves that one container holds 1 gram in total.
+
+    Two proofs are needed. The label says so: "1 gram per vial", "vial containing 1 gram". And it fits the key: the key gives the same amount
+    (150 mg/5 mL, 5 g/5 g), or the label's mixing table prints the key's concentration beside a volume that multiplies up to the amount.
+    """
+    if said.per_unit or not key.per_unit or lookup(key.unit).dimension != "mass" or lookup(said.unit).dimension != "mass":
+        return False
+
+    def grams(q: Quantity) -> Decimal:
+        return q.value * lookup(q.unit).factor
+
+    amount = grams(said)
+    same = [m for m in mentions if lookup(m.quantity.unit).dimension == "mass" and grams(m.quantity) == amount
+            and (m.quantity.per_unit in (None, "each"))]
+    if not any(_PER_CONTAINER.match(text, m.end) or _ENDS_IN_CONTAINER.search(text[m.start:m.end]) or _CONTAINER_HOLDS.search(text[max(0, m.start - 60):m.start]) for m in same):
+        return False
+    if grams(key) == amount:
+        return True
+    for c in mentions:
+        if not (c.quantity.per_unit in ("mL", "L") and equivalent(c.quantity, key)):
+            continue
+        near = [m for m in mentions if m is not c and m.quantity.per_unit is None and abs(m.start - c.start) <= MIX_NEAR]
+        volumes = [m.quantity for m in near if lookup(m.quantity.unit).dimension == "volume"]
+        if not any(m in near for m in same):
+            continue
+        per_ml = grams(c.quantity) / ((c.quantity.per_value or 1) * lookup(c.quantity.per_unit).factor)
+        for v in volumes:
+            if abs(per_ml * v.value * lookup(v.unit).factor - amount) <= MIX_TOLERANCE * amount:
+                return True
+    return False
+
+
+def _score_strengths(gold: list[dict], x: Extraction, text: str, forms: list[str]) -> list[Item]:
     items: list[Item] = []
-    mentions = [m.quantity for m in find_quantities(text)]
+    found = find_quantities(text)
+    # A liquid is sold by its concentration, so 10 mg for 10 mg/mL stays an error even if the vial does hold 10 mg.
+    dry = any(w in f.upper() for f in forms for w in ("POWDER", "GRANULE"))
+    mentions = [m.quantity for m in found]
 
     def in_text(q: Quantity | None) -> bool:
         return q is not None and any(equivalent(m, q) for m in mentions)
@@ -78,8 +123,8 @@ def _score_strengths(gold: list[dict], x: Extraction, text: str) -> list[Item]:
     open_keys, open_preds = [], list(preds)
     for names, q in keys:
         label = f"{names[0]} {q}"
-        hit = next((p for p in open_preds if _same_ingredient(p[0], names) and p[1] and q
-                    and equivalent(p[1], q)), None)
+        mine = [p for p in open_preds if _same_ingredient(p[0], names) and p[1] and q]
+        hit = next((p for p in mine if equivalent(p[1], q)), None) or next((p for p in mine if dry and _container_holds(text, found, q, p[1])), None)
         if hit:
             open_preds.remove(hit)
             items.append(Item("ingredient_strength", CORRECT, label, hit[2]))
@@ -197,8 +242,10 @@ def score_document(case: dict, pred: dict | None) -> dict:
         report = verify(pred.get("extraction"), text, stop_reason=pred.get("stop_reason", "end_turn"),
                         drawn_boxes=case.get("drawn_boxes"))
         # The pipeline can dead-letter for reasons a second look at the output cannot see, such as conflicting parts.
-        blocked = pred.get("dead_letter") or report.verdict is Verdict.DEAD_LETTER
-        outcome = "dead_letter" if blocked else "accepted"
+        if pred.get("dead_letter") or report.verdict is Verdict.DEAD_LETTER:
+            outcome = "dead_letter"
+        else:
+            outcome = "accepted_without_doses" if report.verdict is Verdict.ACCEPTED_WITHOUT_DOSES else "accepted"
         try:
             raw = pred.get("extraction")
             x = Extraction.model_validate(json.loads(raw) if isinstance(raw, str) else raw)
@@ -207,10 +254,11 @@ def score_document(case: dict, pred: dict | None) -> dict:
     unusable = x is None
     x = x or Extraction(labeler=None, products=[], boxed_warning=None, contraindications=[], doses=[])
 
-    items = _score_strengths(gold["ingredients"], x, text)
-    text_ndcs = _norm_products(NDC_RE.findall(text))
+    items = _score_strengths(gold["ingredients"], x, text, gold["dosage_forms"])
+    claimed = [n.value for p in x.products for n in p.ndcs]
+    text_ndcs = _norm_products(NDC_RE.findall(text) + [n for n in claimed if printed_in_pieces(n, text)])
     items += _score_set("ndc", _norm_products(gold["ndcs"]),
-                        _norm_products(n.value for p in x.products for n in p.ndcs), text_ndcs.__contains__)
+                        _norm_products(claimed), text_ndcs.__contains__)
     items += _score_labeler(gold["labeler"], x.labeler.value if x.labeler else None, text)
     items += _score_one_of("dosage_form", gold["dosage_forms"],
                            [p.dosage_form.value for p in x.products if p.dosage_form], text,
@@ -293,6 +341,8 @@ def score_run(cases: list[dict], preds: dict[str, dict], price: dict | None = No
     n = len(docs)
     outcomes = Counter(d["outcome"] for d in docs)
     accepted = [d for d in docs if d["outcome"] == "accepted"]
+    partial = [d for d in docs if d["outcome"] == "accepted_without_doses"]
+    released = accepted + partial  # an error is just as silent in a record whose doses are missing
     dead = [d for d in docs if d["outcome"] == "dead_letter"]
 
     fields = {}
@@ -302,8 +352,8 @@ def score_run(cases: list[dict], preds: dict[str, dict], price: dict | None = No
         fields[name] = {"precision": p, "recall": r, "f1": f, "f1_ci95": _bootstrap_f1(docs, name),
                         "counts": dict(sorted(counts.items()))}
     recalls = [d["contraindications_recall"] for d in docs if d["contraindications_recall"] is not None]
-    silent = sum(d["wrong"] for d in accepted)
-    omitted = sum(d["omission"] and not d["wrong"] for d in accepted)
+    silent = sum(d["wrong"] for d in released)
+    omitted = sum(d["omission"] and not d["wrong"] for d in released)
     rules: Counter = Counter(r for d in dead for r in d["rules"])
     latencies = [d["latency_ms"] for d in docs if d["latency_ms"] is not None]
     usages = [d["usage"] for d in docs if d["usage"]]
@@ -317,14 +367,15 @@ def score_run(cases: list[dict], preds: dict[str, dict], price: dict | None = No
     return {
         "ruleset": RULESET_VERSION,
         "documents": n,
-        "outcomes": {k: outcomes[k] for k in ("accepted", "dead_letter", "no_output")},
+        "outcomes": {k: outcomes[k] for k in ("accepted", "accepted_without_doses", "dead_letter", "no_output")},
         "verification": {
             "accept_rate": len(accepted) / n if n else None,
+            "without_doses_rate": len(partial) / n if n else None,  # never added to the accept rate
             "silent_wrong_docs": silent,
-            "silent_wrong_rate": silent / len(accepted) if accepted else None,
-            "silent_wrong_ci95": list(wilson(silent, len(accepted))),
+            "silent_wrong_rate": silent / len(released) if released else None,
+            "silent_wrong_ci95": list(wilson(silent, len(released))),
             "silent_omission_docs": omitted,
-            "silent_omission_rate": omitted / len(accepted) if accepted else None,
+            "silent_omission_rate": omitted / len(released) if released else None,
             "caught_docs": sum(d["wrong"] or d["omission"] or d["unusable"] for d in dead),
             "false_alarm_docs": sum(not (d["wrong"] or d["omission"] or d["unusable"]) for d in dead),
             "blocking_rules": dict(rules.most_common()),

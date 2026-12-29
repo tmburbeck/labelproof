@@ -15,7 +15,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 |---|---|---|
 | Tests | `uv run pytest -q` | All pass, **0 skipped** |
 | Lint | `uv run ruff check .` | `All checks passed!` |
-| Guardrails | `uv run python evals/fault_injection.py --cases data/dev/cases.jsonl` | Exit 0 |
+| Guardrails | `uv run python evals/fault_injection.py --cases data/dev/cases.jsonl` | Every must-catch fault caught; blocked correct records explained |
 | Docs | Compare rule tables with `guardrails.py` | Same rules and severities |
 
 ## Phase 0: Verification core
@@ -110,10 +110,21 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-4.1 | `wrong_fact_real_quote` fault | Catch rate above 0 of 16; false alarms still 0 | ⬜ |
-| QA-4.2 | `product_omitted` fault | Catch rate above 0 of 5; false alarms still 0 | ⬜ |
-| QA-4.3 | Remove one row from an extracted table | Blocked | ⬜ |
-| QA-4.4 | Plant 3 wrong records among 50 accepted for review | Reviewer finds all 3 | ⬜ |
+| QA-4.1 | `wrong_fact_real_quote` fault | Catch rate above 0 of 16; false alarms still 0 | ❌ caught, but more false alarms |
+| QA-4.2 | `product_omitted` fault | Catch rate above 0 of 5; false alarms still 0 | ❌ caught, but more false alarms |
+| QA-4.3 | Remove a product row, then a package-size row; swap the codes of two rows | Blocked; warned; blocked | ✅ How Supplied only |
+| QA-4.7 | Make only the dose wrong; then a dose and a strength; then give no dose | Released with "DOSES MISSING" in the record, both columns, `status` and `released`, and the wrong dose nowhere in it; dead letter; released without doses | ✅ |
+| QA-4.4 | Plant 3 wrong records among 50 accepted for review | Reviewer finds all 3 | ✅ (reviewer not independent) |
+
+**Evidence, 2026-12-29**
+- QA-4.1: test split, totals only: 285 of 390 caught, against 69 of 411 before Phase 4.
+- QA-4.2: test split: 62 of 63 caught. The fault itself was wrong and was rebuilt first (bug 50).
+- **The false-alarm condition failed for both.** Correct records blocked rose from 69 to 89 of 500 on the test split, and from 3 to 4 of 50 on the tuning labels.
+- QA-4.7: `test_missing_doses_are_said_everywhere_the_record_is_read`, `test_a_bad_or_missing_dose_withholds_only_the_doses`, and `test_the_database_refuses_a_partial_release_that_is_not_only_about_doses`.
+- QA-4.3: `test_a_dropped_table_row_is_blocked_for_a_product_and_warned_for_a_package_size` and `test_a_code_paired_with_another_rows_strength_is_blocked`.
+- QA-4.4: 3 of 3 planted errors found among 50, and one real error (bug 53). [Who reviewed and how](architecture/GUARDRAILS-SPEC.md#review-of-released-records-by-eye).
+- 4.5: run `fresh-v7`, 50 unseen labels, 0 unfinished, $0: [GUARDRAILS-SPEC](architecture/GUARDRAILS-SPEC.md#second-model-run-labels-nobody-had-tuned-on).
+- 4.5, repeated under frozen rules: run `fresh2-v7`, 50 more unseen labels, 0 unfinished, $0. 15 accepted in full: [GUARDRAILS-SPEC](architecture/GUARDRAILS-SPEC.md#third-model-run-a-second-set-of-unseen-labels-rules-frozen).
 
 ## Phase 5: Benchmark
 

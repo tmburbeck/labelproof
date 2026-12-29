@@ -52,12 +52,28 @@ being read waits until its lease ends, 35 minutes by default.
 uv run labelproof status dev-4b
 uv run labelproof letters list --run dev-4b
 uv run labelproof letters show 1          # each failed claim beside the source text
-uv run labelproof export dev-4b --out runs/dev-4b.jsonl
+uv run labelproof released dev-4b --out runs/dev-4b-released.jsonl   # the records to use
+uv run labelproof export dev-4b --out runs/dev-4b.jsonl              # everything, for scoring
 uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run dev-4b=runs/dev-4b.jsonl
 ```
 
+**Check for missing doses.** When only the doses fail, a record is released without them: it says `"doses": null` and `DOSES MISSING`, and `released`
+prints how many there are. Never use such a record as if it were complete. Its `doses_withheld` letter asks you to add the doses.
+
 A letter is settled with `requeue`, `discard`, or `correct --file fixed.json`, each with `--by` and `--note`. `letters payload 1` prints the
 record to edit. A correction has to pass the same rules as the model.
+
+## Weekly review
+
+Look at a random sample of released records. No rule can see every mistake.
+
+```powershell
+uv run python evals/review.py sheet --cases data/dev/pdf-cases.jsonl --run runs/dev-4b.jsonl --size 20 --seed 2027-W01 --plant 3 --out runs/review
+uv run python evals/review.py check --out runs/review --found 3,17
+```
+
+`sheet.md` shows each value beside the label. Write down the numbers of the wrong records first, then run `check`: it tells you which of the three
+planted errors you found, and any other number you gave may be a real mistake.
 
 ## Cost
 

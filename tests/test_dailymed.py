@@ -62,3 +62,21 @@ def test_download_is_atomic_and_remembers_missing(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         dm.cached(tmp_path / "c", "bad", b"%PDF")
     assert not (tmp_path / "c").exists()
+
+
+def test_nul_in_a_pdf_is_replaced(monkeypatch):
+    class Page:
+        def extract_text(self):
+            return "5\0mg"
+
+    class Doc:
+        pages = (Page(), Page())
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+    monkeypatch.setattr(dm.pdfplumber, "open", lambda path: Doc())
+    assert dm.source_text("x.pdf") == "5\ufffdmg\n\f5\ufffdmg"

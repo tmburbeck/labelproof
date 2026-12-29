@@ -284,7 +284,8 @@ def sample(work: Path, manifests: Path) -> None:
 def source_text(path: Path) -> str:
     """The text that quotes are checked against. See ADR-001 for why this is pdfplumber and not pdftotext."""
     with pdfplumber.open(path) as doc:
-        return "\n\f".join(p.extract_text() or "" for p in doc.pages)
+        text = "\n\f".join(p.extract_text() or "" for p in doc.pages)
+    return text.replace("\0", "\ufffd")  # a glyph without a known character; PostgreSQL cannot store NUL
 
 
 def _case(work: Path, row: dict) -> str:

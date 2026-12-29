@@ -12,6 +12,7 @@ Exit 1 if a fault marked "must catch" escapes, or if a clean oracle is blocked.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import json
 import re
@@ -23,6 +24,7 @@ from pathlib import Path
 from labelproof.citations import Source
 from labelproof.guardrails import _BOXED, Verdict, contraindications_span, verify
 from labelproof.ndc import NDC_RE, product_ndc
+from labelproof.sections import strength_places
 from labelproof.units import Quantity, equivalent, find_quantities, lookup, same_quantity
 
 
@@ -49,6 +51,10 @@ def oracle(case: dict) -> dict:
 
     ndcs, seen = [], set()
     want_ndcs = {product_ndc(n) for n in gold["ndcs"]}
+    for a, b in strength_places(text):  # a repackager's label also lists the manufacturer's, which the key leaves out
+        for n in NDC_RE.findall(text[a:b]):
+            with contextlib.suppress(ValueError):
+                want_ndcs.add(product_ndc(n))
     for m in NDC_RE.finditer(text):
         try:
             key = product_ndc(m.group(0))
@@ -208,6 +214,16 @@ def wrong_fact_real_quote(x, case):
 
 
 def product_omitted(x, case):
+    """A whole product is left out, its product code included."""
+    if len(x["products"]) < 2 or len(x["products"][0]["ndcs"]) < 2:
+        return None
+    x["products"].pop()
+    x["products"][0]["ndcs"].pop()  # the oracle keeps one entry per product code, all on the first product
+    return x
+
+
+def strength_omitted(x, case):
+    """One strength is left out, but every product code is there."""
     if len(x["products"]) < 2:
         return None
     x["products"].pop()
@@ -219,7 +235,7 @@ MUST_CATCH = [unit_swap, unit_swap_and_quote, tenfold, fabricated_quote, number_
               contraindications_truncated, boxed_warning_missing, output_truncated]
 # Deterministic checks prove a value is in the document, not that it is the right one. These are
 # expected to escape; they are measured so the residual risk stays visible.
-KNOWN_ESCAPES = [wrong_fact_real_quote, product_omitted]
+KNOWN_ESCAPES = [wrong_fact_real_quote, product_omitted, strength_omitted]
 
 
 def main(argv: list[str] | None = None) -> int:

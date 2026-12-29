@@ -117,7 +117,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 | QA-4.4 | Plant 3 wrong records among 50 accepted for review | Reviewer finds all 3 | ✅ (reviewer not independent) |
 
 **Evidence, 2026-12-29**
-- QA-4.1: test split, totals only: 286 of 392 caught, against 69 of 411 before Phase 4.
+- QA-4.1: test split, totals only: 285 of 390 caught, against 69 of 411 before Phase 4.
 - QA-4.2: test split: 62 of 63 caught. The fault itself was wrong and was rebuilt first (bug 50).
 - **The false-alarm condition failed for both.** Correct records blocked rose from 69 to 89 of 500 on the test split, and from 3 to 4 of 50 on the tuning labels.
 - QA-4.7: `test_missing_doses_are_said_everywhere_the_record_is_read`, `test_a_bad_or_missing_dose_withholds_only_the_doses`, and `test_the_database_refuses_a_partial_release_that_is_not_only_about_doses`.

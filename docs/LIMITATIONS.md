@@ -44,8 +44,8 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 
 ## What the checks miss
 
-- **A real quote attached to the wrong fact.** In fault injection, 286 of 392 were caught.
-- **One strength left out,** when every product code is there. 0 of 87 were caught. A whole product left out, code included, was caught 62 times of 63.
+- **A real quote attached to the wrong fact.** In fault injection, 285 of 390 were caught.
+- **One strength left out,** when every product code is there. 0 of 86 were caught. A whole product left out, code included, was caught 62 times of 63.
 - **Correct records are also blocked.** 89 of 500 perfect test records went to a person, mostly because the strength is not in the text
   in a comparable form.
 

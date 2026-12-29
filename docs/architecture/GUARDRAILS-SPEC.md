@@ -189,35 +189,36 @@ starting positions, to be confirmed after the dev run and **before** the test sp
 
 ## 5. Measured results
 
-Fault injection, 2026-12-29, ruleset 1.8.0 (1.9.0 changes only what happens to doses, which this test leaves empty), on `pdfplumber` text of 600 official DailyMed PDFs. Each fault corrupts one thing in an
+Fault injection, 2026-12-29, ruleset 1.12.0, on `pdfplumber` text of 600 official DailyMed PDFs. Each fault corrupts one thing in an
 otherwise correct record. Cells show caught / applied. No model was involved.
 
 | Fault | Dev, 50 tuning labels | Dev, 50 fresh labels | Test, 500 labels | Main rule |
 |---|---|---|---|---|
-| Unit swapped, mg and mcg | 41 / 41 | 36 / 36 | 358 / 358 | UNIT-02 |
-| Unit swapped in value and quote | 41 / 41 | 36 / 36 | 352 / 352 | CIT-01 |
-| Tenfold error | 45 / 45 | 43 / 43 | 407 / 407 | NUM-02 |
-| Fabricated quote | 46 / 46 | 43 / 43 | 411 / 411 | CIT-01 |
-| Number cut out of a longer one | 44 / 44 | 43 / 43 | 406 / 406 | CIT-02 |
+| Unit swapped, mg and mcg | 41 / 41 | 36 / 36 | 357 / 357 | UNIT-02 |
+| Unit swapped in value and quote | 41 / 41 | 36 / 36 | 351 / 351 | CIT-01 |
+| Tenfold error | 45 / 45 | 43 / 43 | 405 / 405 | NUM-02 |
+| Fabricated quote | 46 / 46 | 43 / 43 | 409 / 409 | CIT-01 |
+| Number cut out of a longer one | 44 / 44 | 43 / 43 | 404 / 404 | CIT-02 |
 | Denominator dropped | 30 / 30 | 22 / 22 | 253 / 253 | UNIT-03 |
-| NDC digits transposed | 43 / 43 | 39 / 39 | 389 / 389 | CIT-03 |
-| Contraindications missing | 45 / 45 | 41 / 41 | 389 / 389 | COV-01 |
-| Contraindications truncated | 24 / 24 | 25 / 25 | 199 / 199 | COV-02 |
-| Boxed warning missing | 16 / 16 | 13 / 13 | 124 / 124 | COV-01 |
-| Output cut off | 46 / 46 | 43 / 43 | 411 / 411 | ENV-01, ENV-02 |
-| **Wrong fact, real quote** | 36 / 45 | 31 / 42 | 286 / 392 | STR-02 |
+| NDC digits transposed | 43 / 43 | 39 / 39 | 387 / 387 | CIT-03 |
+| Contraindications missing | 45 / 45 | 41 / 41 | 388 / 388 | COV-01 |
+| Contraindications truncated | 24 / 24 | 25 / 25 | 198 / 198 | COV-02 |
+| Boxed warning missing | 16 / 16 | 13 / 13 | 122 / 122 | COV-01 |
+| Output cut off | 46 / 46 | 43 / 43 | 409 / 409 | ENV-01, ENV-02 |
+| **Wrong fact, real quote** | 36 / 45 | 31 / 42 | 285 / 390 | STR-02 |
 | **A product left out** | 7 / 7 | 6 / 6 | 62 / 63 | COV-04 |
-| **One strength left out** | 0 / 9 | 0 / 8 | 0 / 87 | none |
+| **One strength left out** | 0 / 9 | 0 / 8 | 0 / 86 | none |
 
 Under ruleset 1.5.0 the test split gave 69 of 411 for a wrong fact with a real quote. A product left out was 0 of 92, but that fault was
 badly built (bug 50), so the two figures cannot be compared.
 
-**Correct records wrongly blocked:** 4 of 50 tuning labels, 7 of 50 fresh, **89 of 500 test. Under ruleset 1.5.0 the test figure was 69, so the
-new rules cost 20 more correct records.** On the test split 47 of the 89 trip COV-03: the strength is not in the text in a comparable form, such as
+**Correct records wrongly blocked:** 4 of 50 tuning labels, 7 of 50 fresh, **91 of 500 test. Under ruleset 1.5.0 the test figure was 69, so the
+new rules cost 22 more correct records.** Of the 89 blocked under ruleset 1.8.0, 47 trip COV-03: the strength is not in the text in a comparable form, such as
 nitrogen gas. A record can trip more than one rule: COV-04 28, UNIT-03 23, STR-02 18, STR-01 4. All go to a person, which is the intended result.
 
 **How far to trust this.** The same author wrote the rules and the faults, so this shows the rules do what they say, not how a real
-model fails. Rules were changed after looking at dev labels only; for the test split, only totals were viewed.
+model fails. Rules were changed after looking at dev labels only. For the test split only totals were meant to be viewed, but the reasons for about 40
+blocked labels were once printed by mistake (bug 57); no rule came from them.
 UNIT-03 in ruleset 1.5.0 took four tries, and the test totals were seen after each, so for that rule the test split is no longer untouched.
 
 ### First real model run
@@ -304,9 +305,9 @@ Tried on the 99 stored development answers, all from the free model:
 
 | Gap | Seen on | Plan |
 |---|---|---|
-| Correctly quoted wrong fact | Fault injection, 286 of 392 caught | 4.4 |
+| Correctly quoted wrong fact | Fault injection, 285 of 390 caught | 4.4 |
 | Omitted product with a code of its own | Fault injection, 62 of 63 caught | Accepted |
-| Omitted strength when every product code is present | Fault injection, 0 of 87 | 4.4 |
+| Omitted strength when every product code is present | Fault injection, 0 of 86 | 4.4 |
 | Boxed warning with neither a marker in the text nor a drawn box | 1 of 144 boxed test labels | Accepted |
 | Contraindications section with no heading found | 14 of 473 test labels, 1 of 48 dev | Same |
 | Units inherited down a table column, such as `Dose (mcg)` | Digoxin label | Accepted: the record is held back, not released wrong |

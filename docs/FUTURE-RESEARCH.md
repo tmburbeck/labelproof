@@ -21,10 +21,8 @@ Prompts were tuned on those 10 labels, and they flattered the model: v6 accepted
 **Tried without the model: reading the full unit from the quote.** The model often quotes `1000 mg/day` and then answers `mg`. Letting code complete the unit, replayed on the 50 stored
 answers, accepts 9 labels instead of 8. Not adopted yet: most labels are blocked for more than one reason, so no single fix gains much.
 
-**Open: releasing the rest of a record when only its doses fail.** First ruled out: under prompt v6, 4 of the 12 labels that failed only on doses also had
-a missing item or wrong strength that no rule reported. The rules added since change that. It would now accept 31 of 50 tuning labels instead of 23, and 33 of
-50 fresh labels instead of 21. Of the 20 added, 2 have a strength the scorer calls wrong (both `1 gram vial` against a concentration in the key) and 2 count
-as incomplete. It also changes what "accepted" means, so the owner decides.
+**Adopted: releasing the rest of a record when only its doses fail.** First ruled out, because under prompt v6 4 of 12 such labels also had an unreported
+missing item or wrong strength. The rules added since changed that. See [decision 3](architecture/DECISIONS.md#3-one-blocking-finding-withholds-the-whole-document-unless-it-is-about-a-dose).
 
 **Tried and dropped: a rule that every strength in Dosage Forms must be extracted.** It caught 8 of 18 planted omissions and blocked 23 of 47 correct records.
 

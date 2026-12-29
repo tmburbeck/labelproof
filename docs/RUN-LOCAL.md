@@ -52,9 +52,13 @@ being read waits until its lease ends, 35 minutes by default.
 uv run labelproof status dev-4b
 uv run labelproof letters list --run dev-4b
 uv run labelproof letters show 1          # each failed claim beside the source text
-uv run labelproof export dev-4b --out runs/dev-4b.jsonl
+uv run labelproof released dev-4b --out runs/dev-4b-released.jsonl   # the records to use
+uv run labelproof export dev-4b --out runs/dev-4b.jsonl              # everything, for scoring
 uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run dev-4b=runs/dev-4b.jsonl
 ```
+
+**Check for missing doses.** When only the doses fail, a record is released without them: it says `"doses": null` and `DOSES MISSING`, and `released`
+prints how many there are. Never use such a record as if it were complete. Its `doses_withheld` letter asks you to add the doses.
 
 A letter is settled with `requeue`, `discard`, or `correct --file fixed.json`, each with `--by` and `--note`. `letters payload 1` prints the
 record to edit. A correction has to pass the same rules as the model.

@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from .citations import Match, Source, normalise
 from .models import Extraction
 from .ndc import NDC_RE, normalise_ndc, product_ndc
-from .sections import strength_places
+from .sections import bodies, strength_places
 from .units import (
     Mention,
     Quantity,
@@ -32,7 +32,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.8.0"
+RULESET_VERSION = "1.9.0"
 
 
 class Severity(StrEnum):
@@ -43,6 +43,7 @@ class Severity(StrEnum):
 class Verdict(StrEnum):
     ACCEPTED = "accepted"
     ACCEPTED_WITH_WARNINGS = "accepted_with_warnings"
+    ACCEPTED_WITHOUT_DOSES = "accepted_without_doses"  # only doses failed: released with the doses withheld and marked as missing
     DEAD_LETTER = "dead_letter"
 
 
@@ -61,8 +62,8 @@ class Report:
 
     @property
     def verdict(self) -> Verdict:
-        if any(f.severity is Severity.BLOCK for f in self.findings):
-            return Verdict.DEAD_LETTER
+        if blocks := self.blocks():
+            return Verdict.ACCEPTED_WITHOUT_DOSES if all(f.path.startswith("doses") for f in blocks) else Verdict.DEAD_LETTER
         return Verdict.ACCEPTED_WITH_WARNINGS if self.findings else Verdict.ACCEPTED
 
     def blocks(self) -> list[Finding]:
@@ -329,6 +330,16 @@ class _Checker:
         if left := printed - products(values):
             self.add("COV-04", "products.ndcs", f"How Supplied or the package label also lists {', '.join(sorted(left)[:6])}")
 
+    def dose_coverage(self, found: int) -> None:
+        """An empty list must mean that the label prints no dose, not that the model gave none."""
+        if found:
+            return
+        span = bodies(self.src.text).get("dosage")
+        if span is None:
+            self.add("COV-05", "doses", "no dose extracted, and no dosage section found to confirm that there is none")
+        elif amounts := [str(m.quantity) for m in find_quantities(self.src.text[slice(*span)]) if lookup(m.quantity.unit).dimension != "percent"]:
+            self.add("COV-05", "doses", f"no dose extracted, but the dosage section prints {', '.join(dict.fromkeys(amounts[:6]))}")
+
 
 def _words(s: str, *, join_hyphens: bool = False) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", normalise(s, join_hyphens=join_hyphens)[0].lower()))
@@ -405,6 +416,7 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
                 c.add("CIT-03", path, f"ingredient {g.name!r} is not named in the source")
 
     c.ndc_coverage([n.value for p in x.products for n in p.ndcs])
+    c.dose_coverage(len(x.doses))
     for i, d in enumerate(x.doses):
         path = f"doses[{i}]"
         at = c.quote(path, d.quote)

@@ -197,8 +197,10 @@ def score_document(case: dict, pred: dict | None) -> dict:
         report = verify(pred.get("extraction"), text, stop_reason=pred.get("stop_reason", "end_turn"),
                         drawn_boxes=case.get("drawn_boxes"))
         # The pipeline can dead-letter for reasons a second look at the output cannot see, such as conflicting parts.
-        blocked = pred.get("dead_letter") or report.verdict is Verdict.DEAD_LETTER
-        outcome = "dead_letter" if blocked else "accepted"
+        if pred.get("dead_letter") or report.verdict is Verdict.DEAD_LETTER:
+            outcome = "dead_letter"
+        else:
+            outcome = "accepted_without_doses" if report.verdict is Verdict.ACCEPTED_WITHOUT_DOSES else "accepted"
         try:
             raw = pred.get("extraction")
             x = Extraction.model_validate(json.loads(raw) if isinstance(raw, str) else raw)
@@ -293,6 +295,8 @@ def score_run(cases: list[dict], preds: dict[str, dict], price: dict | None = No
     n = len(docs)
     outcomes = Counter(d["outcome"] for d in docs)
     accepted = [d for d in docs if d["outcome"] == "accepted"]
+    partial = [d for d in docs if d["outcome"] == "accepted_without_doses"]
+    released = accepted + partial  # an error is just as silent in a record whose doses are missing
     dead = [d for d in docs if d["outcome"] == "dead_letter"]
 
     fields = {}
@@ -302,8 +306,8 @@ def score_run(cases: list[dict], preds: dict[str, dict], price: dict | None = No
         fields[name] = {"precision": p, "recall": r, "f1": f, "f1_ci95": _bootstrap_f1(docs, name),
                         "counts": dict(sorted(counts.items()))}
     recalls = [d["contraindications_recall"] for d in docs if d["contraindications_recall"] is not None]
-    silent = sum(d["wrong"] for d in accepted)
-    omitted = sum(d["omission"] and not d["wrong"] for d in accepted)
+    silent = sum(d["wrong"] for d in released)
+    omitted = sum(d["omission"] and not d["wrong"] for d in released)
     rules: Counter = Counter(r for d in dead for r in d["rules"])
     latencies = [d["latency_ms"] for d in docs if d["latency_ms"] is not None]
     usages = [d["usage"] for d in docs if d["usage"]]
@@ -317,14 +321,15 @@ def score_run(cases: list[dict], preds: dict[str, dict], price: dict | None = No
     return {
         "ruleset": RULESET_VERSION,
         "documents": n,
-        "outcomes": {k: outcomes[k] for k in ("accepted", "dead_letter", "no_output")},
+        "outcomes": {k: outcomes[k] for k in ("accepted", "accepted_without_doses", "dead_letter", "no_output")},
         "verification": {
             "accept_rate": len(accepted) / n if n else None,
+            "without_doses_rate": len(partial) / n if n else None,  # never added to the accept rate
             "silent_wrong_docs": silent,
-            "silent_wrong_rate": silent / len(accepted) if accepted else None,
-            "silent_wrong_ci95": list(wilson(silent, len(accepted))),
+            "silent_wrong_rate": silent / len(released) if released else None,
+            "silent_wrong_ci95": list(wilson(silent, len(released))),
             "silent_omission_docs": omitted,
-            "silent_omission_rate": omitted / len(accepted) if accepted else None,
+            "silent_omission_rate": omitted / len(released) if released else None,
             "caught_docs": sum(d["wrong"] or d["omission"] or d["unusable"] for d in dead),
             "false_alarm_docs": sum(not (d["wrong"] or d["omission"] or d["unusable"]) for d in dead),
             "blocking_rules": dict(rules.most_common()),

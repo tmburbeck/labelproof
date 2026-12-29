@@ -88,6 +88,7 @@ target of 80%**. See [the results](architecture/GUARDRAILS-SPEC.md#first-real-mo
 - [ ] 4.3 Tables: rows extracted equals rows parsed, and each number agrees with its row label and column header
 - [ ] 4.4 Weekly review of a random sample of *accepted* records
 - [x] 4.5 Raise the accept rate for free: send only the sections that hold the answers, and ask for products, doses and warnings separately. 16% became 40% on labels nobody had tuned on; the 80% target is not met
+- [x] 4.7 Release a record whose doses alone failed, with the doses clearly marked as missing
 - [ ] 4.6 Clear the false alarms found by hand in the 50-label run, and block inactive ingredients listed as active
 
 **Exit:** the two known-escape faults have a measured catch rate above zero, with no new false alarms on dev.

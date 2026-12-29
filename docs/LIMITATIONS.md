@@ -34,7 +34,10 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 
 ## What is not measured
 
-- **Doses.** The official data has no answers for them. They are checked against the text by rules, but not scored.
+- **Doses.** The official data has no answers for them. They are checked against the text by rules, but not scored. A dose list holds at most 10 doses,
+  and nothing checks that it is complete.
+- **Some released records have no doses at all.** On 50 fresh labels, 14 were released that way against 19 in full. Each one says
+  "DOSES MISSING" inside the record. They are never counted in the accept rate.
 - **How common each kind of label is.** The labels are balanced by dosage form and label format, not drawn in proportion to the market.
   Rates here are not rates for all FDA labels.
 - **Other documents.** Only prescription drug labels in PDF are covered.
@@ -46,7 +49,7 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 - **Correct records are also blocked.** 89 of 500 perfect test records went to a person, mostly because the strength is not in the text
   in a comparable form.
 
-These figures are for ruleset 1.8.0. A free model has made a real mistake that passed the rules of the day: 1 wrong value in 20 accepted fresh labels.
+These figures are for ruleset 1.9.0. A free model has made a real mistake that passed the rules of the day: 1 wrong value in 20 accepted fresh labels.
 A new rule blocks that one. The next unseen kind may pass too.
 
 ## How far to trust the evaluation

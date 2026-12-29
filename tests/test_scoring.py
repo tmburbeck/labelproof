@@ -111,3 +111,13 @@ def test_cli_reports_regression(tmp_path, case, good):
     row["extraction"]["products"][0]["ndcs"] = []
     r = cli(tmp_path, case, row, "--gate", "--baseline", tmp_path / "base.json")
     assert r.returncode == 1 and "ndc F1 fell from 1.000" in r.stdout
+
+
+def test_records_without_doses_are_counted_apart_and_their_errors_still_count(case, good):
+    part = copy.deepcopy(good)
+    part["doses"][0]["quote"] = "not on the label"
+    part["products"][0]["ingredients"][0].update(value="125", per_value=None, per_unit=None, quote="125 mcg")
+    r = score_run([{**case, "doc_id": k} for k in ("full", "part")], {"full": {"extraction": good}, "part": {"extraction": part}})
+    v = r["verification"]
+    assert r["outcomes"] == {"accepted": 1, "accepted_without_doses": 1, "dead_letter": 0, "no_output": 0}
+    assert (v["accept_rate"], v["without_doses_rate"], v["silent_wrong_docs"], v["silent_wrong_rate"]) == (0.5, 0.5, 1, 0.5)

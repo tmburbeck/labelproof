@@ -68,6 +68,7 @@ def _pct(x, digits=1) -> str:
 def matrix(results: dict[str, dict]) -> str:
     rows = [("Documents", lambda r: str(r["documents"])),
             ("Accepted", lambda r: _pct(r["verification"]["accept_rate"])),
+            ("Accepted WITHOUT DOSES", lambda r: _pct(r["verification"]["without_doses_rate"])),
             ("Silent wrong (95% CI)", lambda r: f"{_pct(r['verification']['silent_wrong_rate'])} "
              f"({_pct(r['verification']['silent_wrong_ci95'][0])}-{_pct(r['verification']['silent_wrong_ci95'][1])})"),
             ("Silent omission", lambda r: _pct(r["verification"]["silent_omission_rate"])),

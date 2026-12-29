@@ -42,13 +42,11 @@ CASES = [
     ("NUM-01", set_((*I, "value"), "fifty")),
     ("NUM-01", set_((*I, "value"), "0")),
     ("NUM-02", set_((*I, "value"), "500")),
-    ("NUM-03", lambda x: x["doses"][0].update(low="10", high="5")),
     ("UNIT-01", set_((*I, "unit"), "spoonfuls")),
     ("UNIT-01", set_((*I, "unit"), "mL")),
     ("UNIT-02", set_((*I, "unit"), "mg")),
     ("UNIT-03", lambda x: ing(x).update(per_unit=None, per_value=None)),
     ("UNIT-03", set_((*I, "per_value"), "5")),
-    ("UNIT-03", set_(("doses", 0, "per_unit"), "kg")),
     ("NDC-01", lambda x: x["products"][0]["ndcs"][0].update(value="678-90", quote="678-90")),
     ("COV-01", set_(("contraindications",), [])),
     ("COV-01", set_(("boxed_warning",), None)),
@@ -258,3 +256,22 @@ def test_a_patch_is_sold_by_its_rate_not_by_what_it_holds(good, text):
     assert "STR-03" not in rules(good, page.replace("transdermal system", "tablet"))
     ing(good).update(quote="3.9 mg/day", value="3.9", per_value="1", per_unit="day")
     assert "STR-03" not in rules(good, page)
+
+
+@pytest.mark.parametrize("rule,edit", [
+    ("NUM-03", lambda x: x["doses"][0].update(low="10", high="5")), ("UNIT-03", set_(("doses", 0, "per_unit"), "kg")),
+    ("CIT-01", set_(("doses", 0, "quote"), "Give 5 to 10 mcg/kg/day at noon")), ("COV-05", set_(("doses",), []))])
+def test_a_bad_or_missing_dose_withholds_only_the_doses(rule, edit, good, text):
+    edit(good)
+    r = verify(good, text)
+    assert rule in {f.rule for f in r.blocks()} and r.verdict is Verdict.ACCEPTED_WITHOUT_DOSES
+    ing(good).update(unit="mg")  # and with any other field wrong, nothing is released
+    assert verify(good, text).verdict is Verdict.DEAD_LETTER
+
+
+def test_no_doses_is_accepted_only_when_the_dosage_section_prints_none(good, text):
+    good["doses"] = []
+    page = "Acme cream\n2 DOSAGE AND ADMINISTRATION\nApply a thin film twice daily.\n3 DOSAGE FORMS AND STRENGTHS\nCream\n"
+    assert "COV-05" not in rules(good, page)
+    assert "COV-05" in rules(good, page.replace("a thin film", "2 g"))
+    assert "COV-05" in rules(good, page.replace("DOSAGE AND ADMINISTRATION", "HOW TO USE"))

@@ -210,3 +210,26 @@ def test_loader_is_repeatable_and_refuses_changed_content(db, tmp_path):
     f.write_text(json.dumps({**case, "source_sha256": "c" * 64}) + "\n")
     with pytest.raises(ValueError):
         load(db, f, "dev")
+
+
+@pytest.mark.parametrize(("verdict", "path", "letter"), [
+    ("accepted_without_doses", "products[0]", True), ("accepted_without_doses", "$", True), ("dead_letter", "doses[0]", True),
+    ("accepted", "doses[0]", True), ("accepted_without_doses", "doses[0]", False)])
+def test_the_database_refuses_a_partial_release_that_is_not_only_about_doses(db, verdict, path, letter):
+    (job, attempt), = claim(db)
+    e = extract(db, job, attempt, verdict)
+    db.execute("INSERT INTO pipeline.findings (extraction_id, rule, severity, path, message) VALUES (%s, 'X', 'block', %s, 'm')", (e, path))
+    with raises("LP003"):
+        if letter:
+            db.execute("SELECT pipeline.accept_without_doses(%s, 'w1', %s, '{}')", (job, attempt))
+        else:
+            db.execute("UPDATE pipeline.jobs SET state = 'accepted_without_doses', locked_by = NULL, lease_until = NULL WHERE id = %s", (job,))
+    assert db.execute("SELECT count(*) FROM pipeline.released_extractions").fetchone()[0] == 0
+
+
+def test_a_partial_release_is_frozen(db):
+    (job, attempt), = claim(db)
+    e = extract(db, job, attempt, "accepted_without_doses")
+    db.execute("SELECT pipeline.accept_without_doses(%s, 'w1', %s, '{}')", (job, attempt))
+    with raises("LP004"):
+        db.execute("UPDATE pipeline.extractions SET payload = '{\"a\":1}' WHERE id = %s", (e,))

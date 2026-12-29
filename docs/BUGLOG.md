@@ -137,6 +137,7 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 48 | A patch's drug content was accepted as its strength: 36 mg of oxybutynin, where the label sells it as 3.9 mg/day | **Escape** | 50 fresh labels |
 | 49 | `2.5 mg twice daily` recorded as 2.5 mg/day. Rightly blocked, but the label prints the answer, so a person was not needed | Needless block | 50 fresh labels |
 | 50 | The planted error "product left out" left the product's code on another product, which no real omission does, so rule COV-04 could never catch it | Test | 0 of 8 after the rule was added |
+| 51 | A record with an empty dose list was fully accepted, though the label gives doses: fentanyl injection was one of 2 in 20 | **Escape** | Building `accepted_without_doses` |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -156,6 +157,7 @@ Test: `test_a_server_that_is_shutting_down_stops_the_run_though_its_health_check
 blocks below 80% and leaves out cross-references. **44.** Rule COV-04. **45.** Those wordings now count, but `twice daily` does not. **46.** The heading list was extended. **47.** They become `\ufffd`, one for one, when the PDF is read. Test: `test_nul_in_a_pdf_is_replaced`.
 **48.** Rule STR-03. Test: `test_a_patch_is_sold_by_its_rate_not_by_what_it_holds`. **49.** Repair FIX-03. Test: `test_a_time_the_label_does_not_print_is_removed`.
 **50.** The fault now removes the code too. The old fault is kept under its true name, `strength_omitted`, and is still never caught.
+**51.** Rule COV-05. Test: `test_no_doses_is_accepted_only_when_the_dosage_section_prints_none`.
 Bugs 42 to 44 were in the rules all along. Earlier runs accepted too few labels to show them.
 
 ## Open

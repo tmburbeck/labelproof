@@ -10,7 +10,7 @@ it. *Reasoned* means it rests on documentation or argument and should be revisit
 |---|---|---|---|
 | 1 | Verify with code, not a second model | Cannot judge meaning | Tested |
 | 2 | Quotes inside the JSON, not the Citations API | More output tokens | Documented |
-| 3 | One bad field withholds the document | Lower accept rate | Reasoned |
+| 3 | One bad field withholds the document; a bad dose withholds only the doses, and the record says so | Lower accept rate | Reasoned |
 | 4 | Transcribe as printed; code converts | Blocks some correct answers | Reasoned |
 | 5 | Hand-written text normalisation | Must be maintained | Tested |
 | 6 | No automatic retry for guardrail failures | More human review | Reasoned |
@@ -48,16 +48,24 @@ add output tokens, the expensive kind.
 
 **Revisit when** the two features work together, or CIT-01 turns out to be a leading block reason.
 
-## 3. One blocking finding withholds the whole document
+## 3. One blocking finding withholds the whole document, unless it is about a dose
 
 **Why.** A partly released record looks complete to whoever reads it. A missing contraindication reads as "no contraindication".
 
-**Alternatives.** Release the good fields and mark the bad; release everything with flags.
+**Doses are the one exception (changed 2026-12-29, decided by the project owner).** When every failure is about a dose, the rest is released
+as `accepted_without_doses`. Doses fail most often, because the model rewords them, and every other field has passed its own checks. All doses
+are left out, not only the failed one: a list with one dose silently missing is more dangerous than no list.
 
-**Trade-off.** One bad NDC withholds nine good fields. With 20 fields each 99% reliable, roughly 18% of documents would be
-withheld if failures were independent, uncomfortably near the 80% accept gate.
+**How a reader is told.** The database does the marking, so no program can forget it. The record says `"doses": null` and carries the
+sentence "DOSES MISSING..." inside itself and in two columns beside it. `status`, `released` and the score table count these records apart,
+and never as part of the accept rate. An open dead letter asks a person for the doses.
 
-**Revisit when** the accept rate falls below 80%. Per-field release would then need an explicit "withheld" value in the output.
+**Alternatives.** Withhold everything, as before; drop only the failed dose; release every good field and mark the bad ones.
+
+**Trade-off.** A program that ignores the notice shows a record without doses. Any other bad field still withholds everything: one bad NDC
+withholds nine good fields.
+
+**Revisit when** a reader misses the notice, or another field turns out to block as often as doses do.
 
 ## 4. Transcribe as printed; code converts
 

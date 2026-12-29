@@ -9,8 +9,8 @@ and the triage command. Docling is chosen but not yet connected: the model reads
 
 ## 1. Guarantees
 
-1. **Nothing unverified is released.** The database refuses to mark a job accepted without a verified extraction free of blocking findings.
-2. **Nothing disappears.** Every document in a finished run is accepted or dead-lettered, and one query proves it.
+1. **Nothing unverified is released.** The database refuses to mark a job accepted without a verified extraction free of blocking findings. If only doses failed, it releases the rest and marks the doses as missing.
+2. **Nothing disappears.** Every document in a finished run is accepted, accepted without doses, or dead-lettered, and one query proves it.
 3. **Every value is traceable** to its characters in a stored text, a parser version, a prompt hash and a model call.
 4. **The pipeline cannot see the answer key.** Its database role has no access to that schema.
 
@@ -87,9 +87,12 @@ stateDiagram-v2
   running --> queued: fail_job, retryable
   running --> queued: lease expired
   running --> accepted: accept_job
+  running --> accepted_without_doses: accept_without_doses
   running --> dead_letter: fail_job
+  accepted_without_doses --> queued: resolve, requeued
   dead_letter --> queued: resolve, requeued
   accepted --> [*]
+  accepted_without_doses --> [*]
   dead_letter --> [*]
 ```
 
@@ -144,14 +147,15 @@ erDiagram
 
 | View | Purpose |
 |---|---|
-| `released_extractions` | The only relation consumers should read. `provenance` is `verified` or `human_corrected` |
-| `run_reconciliation` | Total, accepted, dead-lettered, in flight, and cost against budget |
+| `released_extractions` | The only relation consumers should read. `provenance` is `verified` or `human_corrected`. `missing` and `notice` say when a record has no doses |
+| `run_reconciliation` | Total, accepted, accepted without doses, dead-lettered, in flight, and cost against budget |
 
 ### Enforced by the database
 
 | Rule | How | Error |
 |---|---|---|
 | Accepted jobs have a clean, verified extraction | Deferred constraint trigger | `LP003` |
+| A release without doses is blocked on nothing but doses, and has a dead letter asking for them | Same trigger | `LP003` |
 | Dead-lettered jobs have a dead letter | Same trigger | `LP003` |
 | Only the current claim holder can finish a job | `owned_job` | `LP001` |
 | Accepted results and evidence cannot be rewritten | Triggers | `LP004` |
@@ -187,6 +191,7 @@ extraction with its findings when there is one, and a `detail` object.
 | `schema_invalid` | `schema_enforcement_failed`, or fails validation | Yes, once | Check the schema allows "not stated" |
 | `batch_expired` | Batch passed 24 hours | Yes | Requeue |
 | `guardrail_block` | A rule failed | **No** | Review the findings |
+| `doses_withheld` | Only doses failed. The rest is already released, marked as missing its doses | **No** | Read the doses from the PDF and correct |
 | `attempts_exhausted` | Worker crashed on every attempt | Already retried | Investigate the document |
 | `budget_exceeded` | Run reached its budget | No | Approve budget, requeue |
 
@@ -199,11 +204,21 @@ Retry delay is 30 s, doubling to at most 1 h, plus up to 20% jitter, until `runs
 
 | Status | Effect |
 |---|---|
-| `requeued` | One more attempt. A further failure opens a new dead letter, so history is kept |
+| `requeued` | One more attempt. A further failure opens a new dead letter, so history is kept. A record released without doses is taken back until the new attempt ends |
 | `corrected` | The reviewer's payload is released, labelled `human_corrected` |
-| `discarded` | Not released. Still counted in reconciliation |
+| `discarded` | Not released. Still counted in reconciliation. For `doses_withheld`, the record stays released without doses and keeps its notice |
 
 A corrected payload is **not** re-verified by the database. `labelproof letters correct` runs `verify` first and refuses a payload that fails.
+
+### A record without its doses
+
+The notice travels with the record, so a copy of the JSON alone still carries it. `null` means missing; an empty list means the dosage section prints no amount with a unit.
+
+```json
+{"products": [...], "doses": null, "missing": {"doses": "DOSES MISSING. The doses on this label could not be verified and were left out. Do not read this record as complete: look up the doses in the label itself."}}
+```
+
+The dose the model read is not in the released record. It stays in `extractions` as evidence for the reviewer.
 
 ### Useful queries
 

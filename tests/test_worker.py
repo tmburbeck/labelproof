@@ -165,7 +165,7 @@ def test_stopping_and_continuing_repeats_no_finished_label(pipe, capsys):
     w = pipe.worker(run)
     assert w.work(max_jobs=5) == 5
     assert cli.main(base) == 0  # the same command a person would run again
-    assert "10 labels, 10 accepted, 0 dead-lettered, 0 unfinished" in capsys.readouterr().out
+    assert "10 labels, 10 accepted, 0 accepted WITHOUT DOSES, 0 dead-lettered, 0 unfinished" in capsys.readouterr().out
     assert len(pipe.stub.requests) == 30
 
 
@@ -294,3 +294,50 @@ def test_export_matches_the_scorer_format(dead):
     assert rows[0]["usage"] == {"input_tokens": 180, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 120, "output_tokens": 60}
 
 
+
+
+@pytest.fixture
+def partial(pipe):
+    """One record in which only the dose is wrong."""
+    wrong = json.loads(json.dumps(GOOD))
+    wrong["doses"][0].update(low="7", high=None)
+    pipe.stub.answer, pipe.wrong = wrong, wrong
+    pipe.docs(1)
+    pipe.run = pipe.start()
+    pipe.worker(pipe.run).work()
+    pipe.letter = triage.letters(pipe.conn)[0]
+    return pipe
+
+
+def test_missing_doses_are_said_everywhere_the_record_is_read(partial, tmp_path, capsys):
+    payload, missing, notice = partial.one("SELECT payload, missing, notice FROM pipeline.released_extractions")
+    assert payload["doses"] is None and missing == ["doses"] and notice.startswith("DOSES MISSING")
+    assert payload["missing"] == {"doses": notice}  # a copy of the JSON alone still says it
+    assert '"7"' not in json.dumps(payload)
+    assert {k: v for k, v in payload.items() if k not in ("doses", "missing")} == {k: v for k, v in GOOD.items() if k != "doses"}
+    assert partial.letter[3] == "doses_withheld"  # a person is asked for them
+    out = tmp_path / "released.jsonl"
+    assert cli.main(["--dsn", partial.dsn, "released", "r", "--out", str(out)]) == 0
+    assert "WARNING: 1 of them have NO DOSES" in capsys.readouterr().out
+    assert json.loads(out.read_text())["record"] == payload
+    assert "0 accepted, 1 accepted WITHOUT DOSES, 0 dead-lettered, 0 unfinished" in cli.status(partial.conn, "r")
+    assert not cli.export(partial.conn, "r")[0]["dead_letter"]
+
+
+def test_a_person_can_complete_a_record_without_doses(partial):
+    triage.resolve(partial.conn, partial.letter[0], "corrected", "Reviewer", "read the PDF", GOOD)
+    assert partial.conn.execute("SELECT payload, provenance, missing, notice FROM pipeline.released_extractions").fetchall() == [
+        (GOOD, "human_corrected", [], None)]
+
+
+def test_discarding_the_letter_keeps_the_notice(partial):
+    triage.resolve(partial.conn, partial.letter[0], "discarded", "Reviewer", "table cannot be read")
+    assert partial.one("SELECT missing FROM pipeline.released_extractions") == (["doses"],)
+
+
+def test_requeueing_takes_the_partial_record_back_until_it_is_read_again(partial):
+    triage.resolve(partial.conn, partial.letter[0], "requeued", "Reviewer", "new server")
+    assert partial.one("SELECT count(*) FROM pipeline.released_extractions") == (0,)
+    partial.stub.answer = GOOD
+    partial.worker(partial.run).work()
+    assert partial.one("SELECT payload, missing FROM pipeline.released_extractions") == (GOOD, [])

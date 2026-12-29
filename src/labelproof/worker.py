@@ -243,10 +243,13 @@ class Worker:
                 self.conn.cursor().executemany(
                     "INSERT INTO pipeline.findings (extraction_id, rule, severity, path, message) VALUES (%s, %s, %s, %s, %s)",
                     [(x, f.rule, f.severity.value, f.path, f.message.replace("\0", "\ufffd")) for f in report.findings])
+                rules = sorted({f.rule for f in report.blocks()})
+                if report.verdict is Verdict.ACCEPTED_WITHOUT_DOSES:
+                    self.conn.execute("SELECT pipeline.accept_without_doses(%s, %s, %s, %s)", (job, self.name, attempt, Jsonb({"rules": rules})))
+                    return report.verdict.value, "DOSES MISSING: " + ", ".join(rules)
                 if report.verdict is not Verdict.DEAD_LETTER:
                     self.conn.execute("SELECT pipeline.accept_job(%s, %s, %s)", (job, self.name, attempt))
                     return "accepted", ", ".join(sorted({f.rule for f in report.findings}))
-                rules = sorted({f.rule for f in report.blocks()})
                 self._fail(job, attempt, CallFailed("guardrail_block", ", ".join(rules), False), {"rules": rules})
                 return "dead_letter", ", ".join(rules)
         except psycopg.DataError as e:  # PostgreSQL cannot store NUL characters in JSON
@@ -261,7 +264,7 @@ class Worker:
         """Stop when most of the first 50 finished jobs failed: the prompt or model is broken, not the labels."""
         n, dead = self.conn.execute(
             """SELECT count(*), count(*) FILTER (WHERE state = 'dead_letter') FROM
-               (SELECT state FROM pipeline.jobs WHERE run_id = %s AND state IN ('accepted', 'dead_letter')
+               (SELECT state FROM pipeline.jobs WHERE run_id = %s AND state IN ('accepted', 'accepted_without_doses', 'dead_letter')
                 ORDER BY updated_at LIMIT %s) f""", (self.run_id, BREAKER_AFTER)).fetchone()
         waiting = self.conn.execute("SELECT EXISTS (SELECT 1 FROM pipeline.jobs WHERE run_id = %s AND state = 'queued')",
                                     (self.run_id,)).fetchone()[0]

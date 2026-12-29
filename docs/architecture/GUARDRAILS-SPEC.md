@@ -1,6 +1,6 @@
 # Guardrails and scoring specification
 
-Ruleset 1.8.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
+Ruleset 1.9.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
 
 ## What this layer proves
 
@@ -16,7 +16,8 @@ Rules use no model, network, clock or randomness, so any verdict can be reproduc
 |---|---|---|
 | `accepted` | No findings | Released |
 | `accepted_with_warnings` | Only `warn` findings | Released with the warnings attached |
-| `dead_letter` | Any `block` finding | The whole document is withheld |
+| `accepted_without_doses` | Every `block` finding is about a dose | Released **without any doses and marked as missing them**. A dead letter asks a person for the doses |
+| `dead_letter` | Any other `block` finding | The whole document is withheld |
 
 The model is never asked how confident it is. "Low confidence" means a named rule failed.
 
@@ -104,6 +105,7 @@ converting existing codes by adding leading zeros. NDC-01 checks form only; CIT-
 | COV-01 | block | The source has a boxed warning or contraindications section, or the page has a drawn warning box, and nothing was extracted |
 | COV-02 | block below 80%, warn below 95% | Quotes cover too little of the contraindications section. References such as `[see Warnings (5.7)]` are not counted |
 | COV-03 | block | No product, or a product without an active ingredient |
+| COV-05 | block | No dose was extracted, but the dosage section prints an amount with a unit, or no dosage section was found. An empty list therefore means "the label prints none" |
 | COV-04 | block | How Supplied or the package label lists an NDC product code that was not extracted |
 
 Citation rules cannot see omissions, because a missing item has no quote to check. COV rules exist for that.
@@ -138,12 +140,12 @@ Update this table, bump `RULESET_VERSION`, add a test that fails without the cha
 | spurious_grounded | Not in the key, but the document says it | reported apart | |
 | unanswerable | In the key, but not in the text supplied | excluded | excluded |
 
-**What gets past verification?** Counted over *accepted* documents only.
+**What gets past verification?** Counted over *released* documents: accepted, and accepted without doses.
 
 | Measure | Definition |
 |---|---|
-| Silent wrong rate | Accepted documents with a unit error, value error or hallucination |
-| Silent omission rate | Accepted documents missing an answerable item, or with contraindications recall under 90% |
+| Silent wrong rate | Released documents with a unit error, value error or hallucination |
+| Silent omission rate | Released documents missing an answerable item, or with contraindications recall under 90% |
 | Caught / false alarms | Dead-lettered documents with, and without, a real error |
 
 A document with no output stays in the denominator. Field intervals resample whole documents (fixed seed);
@@ -162,7 +164,7 @@ document rates use Wilson intervals.
 |---|---|
 | Silent wrong rate, **upper 95% bound** | 1% |
 | Silent omission rate | 2% |
-| Accept rate | at least 80% |
+| Accept rate, records without doses **not** counted | at least 80% |
 | Documents with no output | 0 |
 | F1: strength / NDC / boxed warning | 0.98 / 0.97 / 0.99 |
 | F1 drop against baseline | 0.01 |
@@ -173,7 +175,7 @@ starting positions, to be confirmed after the dev run and **before** the test sp
 
 ## 5. Measured results
 
-Fault injection, 2026-12-29, ruleset 1.8.0, on `pdfplumber` text of 600 official DailyMed PDFs. Each fault corrupts one thing in an
+Fault injection, 2026-12-29, ruleset 1.8.0 (1.9.0 changes only what happens to doses, which this test leaves empty), on `pdfplumber` text of 600 official DailyMed PDFs. Each fault corrupts one thing in an
 otherwise correct record. Cells show caught / applied. No model was involved.
 
 | Fault | Dev, 50 tuning labels | Dev, 50 fresh labels | Test, 500 labels | Main rule |
@@ -250,11 +252,20 @@ The five accepted labels with a scored problem, read by hand by the author of th
 | Lokelma | `5 g per packet`, as the label says; the key says 5 g/5 g | A difference in notation |
 | Carboprost | All 3 contraindications found; the key files the Warnings section under the same heading | An error in the key |
 
-**After this run** the rules became 1.8.0. Replayed on the same stored answers, that gives 21 of 50 accepted, with Oxytrol blocked; on the
-tuning labels, 23 of 50. These 50 labels have now been used for development, so the next fair check needs a new draw.
+**After this run** the rules became 1.9.0: Oxytrol is blocked, and a record that fails only on doses is released without them. Replayed on the
+same stored answers:
 
-**What still blocks.** On the fresh labels under 1.8.0, 12 of the 29 dead letters fail only because of a dose. 44 of the 73 doses on those 12
-are wrong or not quoted word for word.
+| | Fresh labels | Tuning labels |
+|---|---|---|
+| Accepted in full | 19 of 50 (38%) | 22 of 50 (44%) |
+| Accepted **without doses** | 14 of 50 (28%) | 9 of 50 (18%) |
+| Held back | 17 of 50 (34%) | 19 of 50 (38%) |
+| Released with a value the scorer calls wrong | 3 of 33 | 0 of 31 |
+| Released with a scored omission | 3 of 33 | 4 of 31 |
+
+The 3 wrong values are Lokelma, above, and two vials: the model copied `1 gram` and `150 mg` from the label, and the key gives the
+concentration after mixing. All three are differences in notation, by the author's reading; the score still counts them.
+These 50 labels have now been used for development, so the next fair check needs a new draw.
 
 ## 6. Known gaps
 

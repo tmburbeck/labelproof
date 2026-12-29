@@ -95,6 +95,7 @@ target of 80%**. See [the results](architecture/GUARDRAILS-SPEC.md#first-real-mo
 
 ## Phase 5: Benchmark
 
+- [x] 5.0 Fix the scorer where it calls a right record wrong, using development labels only; publish the old score beside the new one
 - [ ] 5.1 Small local model with a strict prompt on 150 of the 500 test labels, [chosen in advance](LIMITATIONS.md)
 - [ ] 5.2 Larger local reasoning model on the first 50 of those labels, same prompt and rules, compared on those 50 only; Claude on the same 50
 - [ ] 5.3 Published matrix: accuracy, silent error, latency, tokens, and list-price cost for comparison

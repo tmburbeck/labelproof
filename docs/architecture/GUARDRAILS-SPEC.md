@@ -142,6 +142,7 @@ Update this table, bump `RULESET_VERSION`, add a test that fails without the cha
 | missing | In the key and in the text, not extracted | | − |
 | unit_error | Same digits with another unit, or off by exactly 1,000 or 1,000,000 | − | − |
 | value_error | Right ingredient, wrong amount | − | − |
+| **unsettled** | The label prints the record's amount and never prints the key's. A person has to read it | − | − |
 | spurious_ungrounded | In neither key nor document: a hallucination | − | |
 | spurious_grounded | Not in the key, but the document says it | reported apart | |
 | unanswerable | In the key, but not in the text supplied | excluded | excluded |
@@ -151,6 +152,8 @@ Update this table, bump `RULESET_VERSION`, add a test that fails without the cha
 | Measure | Definition |
 |---|---|
 | Silent wrong rate | Released documents with a unit error, value error or hallucination |
+| Unsettled | Released documents with an unsettled item and no wrong one. **The gate counts them as wrong** |
+| Silent wrong, strict | The same rate under scorer 1, always printed beside the new one |
 | Silent omission rate | Released documents missing an answerable item, or with contraindications recall under 90% |
 | Caught / false alarms | Dead-lettered documents with, and without, a real error |
 
@@ -171,12 +174,32 @@ document rates use Wilson intervals.
 
   Liquids are excluded: `10 mg` for 10 mg/mL stays an error, even if the vial does hold 10 mg. Decided with the project owner on 2026-12-29, before any
   test label was scored by a model run.
+- **The added water, in a sentence** (scorer 2). "Transfer 5 mL to the vial … yielding 2 mg/mL" proves 10 mg per vial, as a mixing table does.
+- **Salt and base** (scorer 2). The key may give one and the record the other. That is correct only when the label equates the two amounts, "clemastine 0.5 mg
+  (present as clemastine fumarate 0.67 mg)", **and** ties the record's amount to the record's name. Clemastine *fumarate* 0.5 mg stays an error.
+- `intranasal` matches the key's `NASAL`, and "[see Warnings (5.2)]" is not counted as part of a contraindication (scorer 2).
+
+### Scorer 2, fixed on 2026-12-29 before the benchmark
+
+Scorer 2 was written after reading the 7 records that scorer 1 called wrong on unseen development labels. **Both scores are always published.**
+
+| Released development records | Scorer 1: wrong | Scorer 2: wrong | Scorer 2: unsettled |
+|---|---|---|---|
+| Tuning labels, 28 released in the stored run | 0 | 0 | 0 |
+| First fresh set, 18 released in the stored run | 0 | 0 | 0 |
+| Second fresh set, 28 released | 7 | 0 | 3 |
+
+The 3 unsettled are fluocinonide, acetic acid and Atelvia. The zero is by design, because the rules were written to fit those records. The benchmark is the test.
+
+**Does it forgive real errors?** 88 correct records were damaged in three ways: the strength times ten, the unit swapped, and up to 25 other amounts printed on the same label.
+Of 1,971 damaged strengths, scorer 2 accepts 6 that scorer 1 rejects. In all 6, from 5 labels, the label itself proves that the amount equals the key's, so they are right (`evals/scorer_damage.py`). It
+moves 22 more, all from one label (Lokelma), from wrong to unsettled, where the gate still counts them.
 
 ### Gates (`evals/gates.json`)
 
 | Gate | Limit |
 |---|---|
-| Silent wrong rate, **upper 95% bound** | 1% |
+| Silent wrong rate, unsettled records included, **upper 95% bound** | 1% |
 | Silent omission rate | 2% |
 | Accept rate, records without doses **not** counted | at least 80% |
 | Documents with no output | 0 |

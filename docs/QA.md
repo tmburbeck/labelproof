@@ -130,6 +130,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
+| QA-5.0 | Damage every strength the scorer calls correct on three development runs; score with the old and new scorer | The new one accepts no wrong amount that the old one rejects | ✅ 6 of 1,971 newly accepted, all proven by the label |
 | QA-5.1 | Recompute the 150 chosen labels from the rule in LIMITATIONS; score the run; check 10 "errors" by hand | Same 150; all accounted for; error labels right | ⬜ |
 | QA-5.2 | Compare the two runs' configurations | Only model and effort differ; scores compared on the same 50 labels | ⬜ |
 | QA-5.3 | Recalculate the matrix from `model_calls`; check recorded spend | Figures match; spend is $0 | ⬜ |

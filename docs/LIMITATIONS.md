@@ -52,7 +52,8 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 
 On 50 unseen labels under frozen rules, the scorer called **7 of 28 released records wrong**. Read against the label text, all 7 say what the label says: the
 key gives the salt instead of the base, the liquid instead of the vial, or in one case a number ten times too small. That reading was done by
-the author of the rules, so the scored figure is the one reported. **The answer key is not always right, and the scorer overstates real errors.**
+the author of the rules, so the scored figure is the one reported. **The answer key is not always right.**
+A newer scorer accepts 4 of the 7 and marks 3 as unsettled, for a person to read. It was written to fit these records, so the benchmark reports both scores.
 
 These figures are for ruleset 1.12.0. A free model has made a real mistake that passed the rules of the day: 1 wrong value in 20 accepted fresh labels.
 A new rule blocks that one. The next unseen kind may pass too.

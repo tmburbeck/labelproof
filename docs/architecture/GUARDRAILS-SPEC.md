@@ -1,6 +1,6 @@
 # Guardrails and scoring specification
 
-Ruleset 1.12.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
+Ruleset 1.13.0. Code: `src/labelproof/guardrails.py`, `src/labelproof/repair.py`, `src/labelproof/scoring.py`.
 
 ## What this layer proves
 
@@ -100,6 +100,14 @@ NDCs are compared as 6-4-2. FDA requires that format from
 [7 March 2033](https://www.federalregister.gov/documents/2026/03/05/2026-04368/revising-the-national-drug-code-format-and-drug-label-barcode-requirements),
 converting existing codes by adding leading zeros. NDC-01 checks form only; CIT-03 catches wrong digits.
 
+### Amounts that lost their volume or weight
+`2 mg in each 5 mL` recorded as `2 mg` has a real quote and a right number, and means something else. Both rules look only at a strength recorded without a "per" part.
+
+| Rule | Severity | Fails when |
+|---|---|---|
+| VOL-01 | block | The record's own quote says `per gram`, `each 5 mL` or similar. `Each 20 mL vial` names a container and does not count |
+| VOL-02 | block | The product is a solution, suspension, syrup, cream, ointment, gel or lotion. Powders to be mixed, injections and sprays are left out, and so is an amount the label states per packet, dose, pump or cup |
+
 ### Coverage: catching what is missing
 | Rule | Severity | Fails when |
 |---|---|---|
@@ -108,6 +116,7 @@ converting existing codes by adding leading zeros. NDC-01 checks form only; CIT-
 | COV-03 | block | No product, or a product without an active ingredient |
 | TAB-01 | block | How Supplied prints a code next to another product's strength and not next to its own. Used when every product in the record has a code. The strengths before and after the code both count as next to it |
 | STR-04 | block | An ingredient is not in the label's title, which names the active ingredients. Skipped when the text has no DailyMed title line |
+| LAB-01 | block | The company is not the one in the label's title block, which DailyMed prints above a row of dashes. A repackager's label also names the manufacturer. Skipped when there is no title block |
 | COV-07 | warn | How Supplied lists a package size that the record lacks, for a product the record has |
 | COV-06 | block | One product lists the same ingredient and strength twice: a second strength was probably misread, such as a 10 g vial given as another 1 g |
 | COV-05 | block | No dose was extracted, but the dosage section prints an amount with a unit, or no dosage section was found. An empty list therefore means "the label prints none" |
@@ -116,7 +125,7 @@ converting existing codes by adding leading zeros. NDC-01 checks form only; CIT-
 Citation rules cannot see omissions, because a missing item has no quote to check. COV rules exist for that.
 
 ### Repairs
-Before the check, `repair.py` corrects four things the model often gets wrong, using only what the label prints. Each repair is stored as a
+Before the check, `repair.py` corrects five things the model often gets wrong, using only what the label prints. Each repair is stored as a
 warning, the model's own answer stays in `pipeline.model_calls`, and the repaired record goes through every rule above.
 
 | Rule | Severity | What was changed |
@@ -124,6 +133,7 @@ warning, the model's own answer stays in `pipeline.model_calls`, and the repaire
 | FIX-01 | warn | A denominator was added, because the quote prints exactly one for that number: `5 mg/kg` |
 | FIX-02 | warn | The model gave no boxed warning, so it was taken from the box drawn on the page |
 | FIX-04 | warn | A dose range with equal ends became one amount: `5 to 5 mg` is 5 mg |
+| FIX-05 | warn | The model named another company or none, so the company was taken from the label's title block |
 | FIX-03 | warn | "Per day", "per week" or "per hour" was removed from a dose, because the label does not print it: `2.5 mg twice daily` is 2.5 mg, not 2.5 mg/day. Only when the rules block the dose with it and pass it without it |
 
 ## 3. Adding or changing a rule

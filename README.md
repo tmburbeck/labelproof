@@ -10,7 +10,7 @@ queue) with the rule that stopped them.
 It is built for work where a wrong value that looks right does real harm, such as `mg` in place of `mcg`. The project also measures how often
 that still happens, by scoring its output against the structured data the FDA labels are published with.
 
-**Status:** The pipeline works from PDF to released record, and the main benchmark is done for the small model. **It missed its targets.** A free local
+**Status:** The pipeline works from PDF to released record, and the main benchmark is done. **It missed its targets.** A larger free model was slower and showed no gain in safety on 50 labels. The small free local
 model read 150 test labels chosen in advance:
 
 | Outcome | Labels |

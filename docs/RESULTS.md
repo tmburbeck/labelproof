@@ -1,6 +1,7 @@
 # Benchmark results
 
-**Verdict: the targets are not met.** The checks do not make this small free model safe enough to run without a person.
+**Verdict: the targets are not met.** The checks do not make either free model safe enough to run without a person. The larger model was slower and
+showed no improvement in safety on the 50 labels both models read.
 
 ## Small free model, 150 test labels (2026-12-30)
 
@@ -42,6 +43,53 @@ contraindication. The other ten were not read.
 
 **No rule was changed after these results.** A new rule could now catch these cases, but testing it on the same labels would prove nothing.
 
+## Small against larger free model, the same 50 labels (2026-12-30)
+
+Qwen3.5 4B against Qwen3.5 9B. Same prompt, rules, schema, PDF reader and settings. Reasoning was off for both. The 50 were fixed in advance.
+
+| Measure | Small (4B) | Larger (9B) |
+|---|---|---|
+| Released in full | 18 (36%) | 19 (38%) |
+| Released without doses, marked **DOSES MISSING** | 11 (22%) | 8 (16%) |
+| Held back for a person | 21 (42%) | 23 (46%) |
+| **Released with a wrong value** | **1 of 29 (3.4%, 95% interval 0.6% to 17.2%)** | **2 of 27 (7.4%, 2.1% to 23.4%)** |
+| Same, with the original stricter scorer | 1 of 29 | 3 of 27 |
+| Released with something missing, no wrong value | 4 of 29 (13.8%) | 6 of 27 (22.2%) |
+| F1: strength / NDC / boxed warning | 0.846 / 0.957 / 0.941 | 0.718 / 0.973 / 0.914 |
+| F1: labeler / dosage form / route | 0.970 / 0.960 / 0.979 | 1.000 / 0.980 / 0.979 |
+| Contraindications recall | 96.4% | 97.9% |
+| Time per label, median / 95th percentile | 142 s / 266 s | 216 s / 424 s |
+| Tokens in / out | 263,385 / 27,224 | 266,364 / 24,828 |
+| Cost | $0 | $0 |
+
+**What this shows:** the larger model took about 1.5 times as long. **What it does not show:** which model is more accurate. The intervals
+overlap widely, and 50 labels are too few to tell. The larger model's lower strength score may be chance.
+
+The larger model's two records scored wrong:
+
+| Record | What happened | Real error? |
+|---|---|---|
+| Mupirocin cream | Released as 20 mg. The label says 20 mg **per gram**. The quote stored in the record contains "per gram", and no rule noticed that the value had dropped it | **Yes.** The same kind as the cough syrup |
+| Meropenem vials | Released as 500 mg and 1 g vials, as the label says. The key adds a liquid volume | No. It still counts in the score |
+
+The small model's one is a repackaged drug with the manufacturer named instead of the repackager, already in the list of six. So each model released one real error here.
+
+## Tokens and cost, recalculated from the call log
+
+| Run | Labels | Calls | Tokens in / out | Paid |
+|---|---|---|---|---|
+| Small | 150 | 447 | 905,810 / 82,848 | $0 |
+| Small, the shared 50 | 50 | 148 | 263,385 / 27,224 | $0 |
+| Larger | 50 | 150 | 266,364 / 24,828 | $0 |
+
+The 150-label row is 3% higher than the table at the top (878,938 in). The run was stopped and resumed, which repeated the calls for two labels, and the scorer counts only the last attempt.
+**The higher figure is what the run really used.**
+
+For comparison only, the same token counts at list price (checked 2026-12-28) would cost about $0.13 for 150 labels with Haiku 5.5 and $5.28 with Opus 5.6.
+No paid model was run. Paid models count tokens differently, so these are rough.
+
+Times come from one shared computer without a graphics card, with other light work running at times.
+
 ## Rebuild
 
 ```bash
@@ -49,4 +97,10 @@ gunzip -c benchmark/test.jsonl.gz > data/test/cases.jsonl
 uv run python evals/benchmark_sample.py --cases data/test/cases.jsonl --size 150 --out data/test/benchmark-150.jsonl
 gunzip -c evals/results/benchmark/run-small-150.jsonl.gz > runs/bench-150.jsonl
 uv run python evals/score.py --cases data/test/benchmark-150.jsonl --run small=runs/bench-150.jsonl
+
+# the 50 labels both models read
+uv run python evals/benchmark_sample.py --cases data/test/cases.jsonl --size 50 --out data/test/benchmark-50.jsonl
+gunzip -c evals/results/benchmark/run-larger-50.jsonl.gz > runs/bench9-50.jsonl
+uv run python -c "import json; d = lambda l: json.loads(l)['doc_id']; k = {d(l) for l in open('data/test/benchmark-50.jsonl')}; open('runs/bench-small-50.jsonl', 'w').writelines(l for l in open('runs/bench-150.jsonl') if d(l) in k)"
+uv run python evals/score.py --cases data/test/benchmark-50.jsonl --run small=runs/bench-small-50.jsonl --run larger=runs/bench9-50.jsonl
 ```

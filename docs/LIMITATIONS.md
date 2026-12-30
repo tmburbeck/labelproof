@@ -51,7 +51,7 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 
 - **A real quote attached to the wrong fact.** In fault injection, 285 of 390 were caught.
 - **The volume behind a liquid's strength.** On the benchmark, a syrup with 2 mg in each 5 mL was released as 2 mg. The quote was genuine and stopped short
-  of the volume.
+  of the volume. The larger model did the same with a cream: 20 mg per gram was released as 20 mg, although its own quote says "per gram".
 - **The wrong company.** Nothing checks that the company named is the one responsible for the label. On the benchmark, 4 of 88 released records
   named the wrong one.
 - **One strength left out,** when every product code is there. 0 of 86 were caught. A whole product left out, code included, was caught 62 times of 63.
@@ -73,6 +73,7 @@ A new rule blocks that one. The next unseen kind may pass too.
 - The same author wrote the rules and the injected faults, and reviewed the released records by eye. Nobody independent or medically trained has.
 - The test labels are meant to be seen as totals only. On 2026-12-29 the assistant saw why about 40 of them were blocked (bug 57). No rule was changed because of it.
 - One rule, UNIT-03, was adjusted four times with the test totals in view, so for that rule the test split is not untouched.
+- **The model comparison covers only 50 labels.** That is too few to say which model is more accurate.
 - Results describe small, compressed open models on one computer. They say little about larger or paid models.
 - Scoring is lenient on some names and forms. The [scoring rules](architecture/GUARDRAILS-SPEC.md) list each case.
 

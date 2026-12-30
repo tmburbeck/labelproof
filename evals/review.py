@@ -86,17 +86,29 @@ def _wrong_dose(payload: dict, case: dict, rng: random.Random) -> str | None:
 
 
 def plant(chosen: list[tuple[dict, dict]], n: int, rng: random.Random) -> dict[int, str]:
+    """Damage up to n records, and say which. With few records there may be nothing to damage that the rules would miss."""
     done: dict[int, str] = {}
     faults = [_wrong_strength, _lost_strength, _wrong_dose]
-    for _ in range(5000):
-        if len(done) == n:
-            return done
-        i, fault = rng.randrange(len(chosen)), faults[len(done) % len(faults)]
-        case, payload = chosen[i][0], copy.deepcopy(chosen[i][1])
-        before = _verdict(payload, case)
-        if i not in done and (what := fault(payload, case, rng)) and _verdict(payload, case) is before:
-            chosen[i], done[i] = (case, payload), what
-    raise SystemExit(f"could only plant {len(done)} errors that pass every rule")
+
+    def one(first: int) -> bool:
+        for fault in faults[first:] + faults[:first]:
+            for i in rng.sample(range(len(chosen)), len(chosen)):
+                case, good = chosen[i]
+                if i in done or fault(copy.deepcopy(good), case, rng) is None:
+                    continue
+                before = _verdict(good, case)
+                for _ in range(4):  # another wrong value may pass where the first did not
+                    payload = copy.deepcopy(good)
+                    if (what := fault(payload, case, rng)) and _verdict(payload, case) is before:
+                        chosen[i], done[i] = (case, payload), what
+                        return True
+        return False
+
+    while len(done) < n and one(len(done) % len(faults)):
+        pass
+    if len(done) < n:
+        print(f"note: only {len(done)} of {n} errors could be planted; the rules caught the rest, or there was nothing to change")
+    return done
 
 
 def _around(text: str, quote: str, room: int = 70) -> str:

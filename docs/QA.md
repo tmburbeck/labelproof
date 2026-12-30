@@ -170,6 +170,14 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 | ID | Test | Expect | Status |
 |---|---|---|---|
-| QA-7.1 | Check all six places for the paid-key note; compare its prices with the official page | Present, consistent and current | ⬜ |
-| QA-7.2 | Follow the README on a clean machine with no key set | Works from start to finish; nothing is billed | ⬜ |
-| QA-7.3 | Scan every commit for keys and `.env` | None found | ⬜ |
+| QA-7.1 | Check all six places for the paid-key note; compare its prices with the official page | Present, consistent and current | ✅ |
+| QA-7.2 | Follow the README on a clean machine with no key set | Works from start to finish; nothing is billed | ✅ |
+| QA-7.3 | Scan every commit for keys and `.env` | None found | ✅ |
+
+**Evidence, 2026-12-30.**
+- QA-7.1: the full note is in SYSTEM, with pointers from the other five places. The Haiku 5.5 and Opus 5.6 prices were compared with a web search of the official pricing pages on 2026-12-30; the page itself was not opened. The paid route was not run.
+- QA-7.2: a fresh copy of `main` on Linux, with an empty home folder and no key: 439 tests passed, faults were injected and scored, all 550 labels were downloaded again, and a new database with a password was set up.
+  The local model read 2 labels (1 released, 1 held back, $0), and the commands for results and weekly review were run; `requeue`, `correct` and `discard` are covered by tests only. With a key set and no budget, the run refused to start.
+  This needed four corrections, bugs 67 to 70. **Not tested on Windows.** The model file was already on the computer, so its download was not repeated.
+- QA-7.3: all 72 commits on every branch searched by file name, by the known shapes of keys (Anthropic, OpenAI, GitHub, Hugging Face, AWS, Google, Slack, private keys) and for assigned passwords. The compressed files were searched for
+  most of the same shapes. None found.

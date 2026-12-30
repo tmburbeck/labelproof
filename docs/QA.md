@@ -161,7 +161,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 
 **Evidence, 2026-12-30.** Reports: `evals/results/stress/`.
 - QA-6.1: run `stress-2`, 2,100 labels including the 100 largest of those found. Its model is recorded as "stand-in (no model)" and the report says "none: a stand-in answered".
-- QA-6.2: 4.2% to 5.0% of the labels for each kind, both once and every time, plus timeouts and wrong numbers. 73 workers killed at random and 10 labels that kill theirs every time. Each ended as planned.
+- QA-6.2: 4.2% to 5.7% of the labels for each kind, both once and every time, plus timeouts and wrong numbers. 73 workers killed at random and 10 labels that kill theirs every time. Each ended as planned.
 - QA-6.3: `run_reconciliation` gives total 2,100 = 92 + 1,538 + 470, in flight 0, cost $0. All 2,100 collected labels are in the run. In run `stress-1` this check passed while a label
   was missing, so the report now also compares the run with the list of labels it was given.
 

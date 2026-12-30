@@ -19,7 +19,7 @@ it. *Reasoned* means it rests on documentation or argument and should be revisit
 | 9 | Whole label in one request | Larger prompts | Reasoned |
 | 10 | Two sources with different jobs | Results do not transfer fully | Tested in part |
 | 11 | Silent wrong rate is the headline | Needs many documents | Tested |
-| 12 | Two free local models, small Claude sample | Says little about Claude | Reasoned |
+| 12 | Two free local models only | Says nothing about paid models | Reasoned |
 | 13 | Local, resumable bulk runs | Slow | Reasoned |
 | 14 | Python | Slower than compiled code | Reasoned |
 
@@ -167,7 +167,7 @@ The benchmark is a 150-label sample, so it [cannot pass the 1% gate](../LIMITATI
 
 **Revisit when** never as a principle.
 
-## 12. Free models: two local ones, with a small Claude sample
+## 12. Free models: two local ones, and nothing paid
 
 **Why.** The project has a $0 budget. A small and a larger open model still answer the question in the brief: does verification make
 a cheap model safe enough? The verifier and scorer do not care which model wrote the output. The small one is Qwen3.5 4B, the best of three
@@ -175,7 +175,8 @@ tried on 10 development labels ([results](../FUTURE-RESEARCH.md)).
 
 **Alternatives.** Haiku 5.5 against Opus 5.6, the first choice, at about $69 in total for 500 labels; free hosted tiers, which have rate limits and terms that change.
 
-**Trade-off.** Results say little about Claude beyond the 50-label sample, which is too small to prove a low error rate. Local models are
+**Trade-off.** Results say nothing about Claude or any other paid model. A 50-label Claude sample was planned and dropped on 2026-12-30, to keep
+the project free from start to finish. Local models are
 slower and probably less accurate, so expect a lower accept rate. That does make the guardrails work harder, which suits this project.
 
 **Revisit when** API credits become available. Only the model client changes.

@@ -58,7 +58,7 @@ The API settings below apply only if credits become available. Local backends ne
 
 | Setting | Value | Reason |
 |---|---|---|
-| Models | Two local open models; Claude on a small sample | $0 budget, see decision 12 |
+| Models | Two local open models, nothing paid | $0 budget, see decision 12 |
 | Output | `output_config.format` with a JSON schema | Limits malformed JSON |
 | Effort | Set explicitly and stored on the run | Both default to `medium`; a default could change |
 | Cache | Breakpoint after the shared prompt | The prompt repeats for every label |

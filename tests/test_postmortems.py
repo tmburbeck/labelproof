@@ -14,7 +14,7 @@ def test_postmortems_are_complete():
     for f in files:
         text = f.read_text(encoding="utf-8")
         assert re.search(r"[Rr]uns? `[a-z0-9-]+`", text), f.name
-        assert "Before" in text and "After" in text or "| Run `stress-1` | Run `stress-2` |" in text, f.name
+        assert ("Before" in text and "After" in text) or "| Run `stress-1` | Run `stress-2` |" in text, f.name
         named = re.findall(r"`(test_\w+)`", text)
         assert named and all(f"def {n}(" in tests for n in named), (f.name, named)
         assert f.name in index

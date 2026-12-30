@@ -22,7 +22,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from labelproof.citations import Source
-from labelproof.guardrails import _BOXED, Verdict, contraindications_span, verify
+from labelproof.guardrails import _BOXED, Verdict, _words, contraindications_span, verify
 from labelproof.ndc import NDC_RE, product_ndc
 from labelproof.sections import strength_places
 from labelproof.units import (
@@ -152,7 +152,7 @@ def number_cut_from_quote(x, case):
 def denominator_dropped(x, case):
     for p in x["products"]:
         for g in p["ingredients"]:
-            if g["per_unit"]:
+            if g["per_unit"] not in (None, "each"):  # "250 mg per vial" and a vial of 250 mg are the same
                 g["per_unit"] = g["per_value"] = None
                 return x
     return None
@@ -252,7 +252,7 @@ def wrong_company(x, case):
     """The manufacturer a repackager's label also prints."""
     for m in re.finditer(r"(?:manufactured|distributed|made|mfd\.?|marketed)\s+(?:by|for):?\s*([A-Z][^\n]{4,60})", case["text"], re.IGNORECASE):
         name = m.group(1).strip()
-        if not set(name.lower().split()) & set((case["gold"]["labeler"] or "").lower().split()):
+        if not _words(name) & _words(case["gold"]["labeler"] or ""):  # "Akorn, Inc." and "Akorn" are one company
             x["labeler"] = {"value": name, "quote": name}
             return x
     return None

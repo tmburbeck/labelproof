@@ -146,6 +146,8 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 57 | While updating the figures, the assistant printed a report with the reasons for about 40 blocked **test** labels. The rule is totals only | Process | Noticed at once |
 | 58 | The scorer called 7 of 28 released records wrong, and all 7 say what the label says: base against salt, percent against mg/mL, vial against mixed liquid, one tablet split in two, and one key that is wrong by a factor of ten. Scorer 2 accepts the first kinds when the label proves them and marks the rest unsettled | Benchmark | 50 more unseen labels |
 | 59 | Three of the 150 benchmark labels could not be loaded: the stored benchmark file still held NUL characters. Bug 47 fixed the PDF reader but not the file made before it | Benchmark | Loading the sample, before the run |
+| 60 | The published token count for the 150-label run was 3% too low. The scorer counts a label's last attempt only, and stopping and resuming the run had repeated the calls for two labels | Benchmark | Recalculating the totals from the call log |
+| 61 | The memory check's report crashed on a strength written `2,000` | Benchmark | First real run of the report |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -174,6 +176,8 @@ blocks below 80% and leaves out cross-references. **44.** Rule COV-04. **45.** T
 **57.** The stored report was cut down to totals. Rules TAB-01 and STR-04 were written before it was seen, and later rules use development labels only.
 **58.** Scorer 2, with the old score published beside it. See [LIMITATIONS](LIMITATIONS.md). Tests are in `tests/test_scoring.py`.
 **59.** The sample script makes the same one-for-one replacement, so the model, the rules and the scorer read the same text. Test: `test_nul_becomes_one_visible_mark_and_nothing_moves`.
+**60.** RESULTS now gives both figures and says the higher one is what the run used. Accuracy was not affected. **61.** The report now reads numbers the way the rules do.
+Test: `test_a_value_with_a_thousands_comma_is_read`.
 Bugs 42 to 44 were in the rules all along. Earlier runs accepted too few labels to show them.
 
 ## Open

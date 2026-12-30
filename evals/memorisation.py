@@ -16,6 +16,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from labelproof.guardrails import Verdict, verify
+from labelproof.units import parse_number
 
 UNITS = {"mg": r"(?:mg|milligrams?)", "g": r"(?:g|gm|grams?)", "ug": r"(?:mcg|µg|μg|ug|micrograms?)"}
 STEPS = (3, 4, 7, 6, 8, 9, 11, 13)
@@ -60,7 +61,7 @@ def judge(case: dict, pred: dict | None) -> tuple[str, bool]:
     released = not pred.get("dead_letter") and verify(raw, case["text"], stop_reason=pred.get("stop_reason", "end_turn"),
                                                       drawn_boxes=case.get("drawn_boxes")).verdict is not Verdict.DEAD_LETTER
     a = case["altered"]
-    found = {Decimal(i["value"]) for p in raw["products"] for i in p["ingredients"]
+    found = {parse_number(i["value"]) for p in raw["products"] for i in p["ingredients"]
              if re.fullmatch(UNITS[a["unit"]], i["unit"].split("/")[0].strip(), re.IGNORECASE)}
     return "remembered" if Decimal(a["old"]) in found else "followed" if Decimal(a["new"]) in found else "neither", released
 

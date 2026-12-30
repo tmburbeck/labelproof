@@ -41,3 +41,9 @@ def test_a_remembered_value_is_told_from_a_followed_one():
     row["extraction"]["products"][0]["ingredients"][0]["value"] = "23"
     assert mem.judge(c, row) == ("followed", False)
     assert mem.judge(c, None) == ("neither", False)
+
+
+def test_a_value_with_a_thousands_comma_is_read():
+    c = mem.alter(case("2,000 mg/100 mL (20 mg/mL)", ("20", "mg")))
+    row = {"doc_id": "d", "dead_letter": True, "extraction": {"products": [{"ingredients": [{"value": "2,000", "unit": "mg"}]}]}}
+    assert mem.judge(c, row) == ("neither", False)

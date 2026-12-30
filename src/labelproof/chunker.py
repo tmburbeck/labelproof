@@ -121,7 +121,8 @@ def merge(parts: list[Extraction]) -> tuple[Extraction, list[str]]:
                 conflicts.append(f"products.ndcs {n.value}")
 
     quotes = _union([q for p in parts for q in p.contraindications], lambda q: _key(q.quote))
-    quotes = [q for q in quotes if not any(o is not q and _key(q.quote) in _key(o.quote) for o in quotes)]
+    keys = [_key(q.quote) for q in quotes]  # once each: a long label has hundreds of quotes, and every one is compared with every other
+    quotes = [q for i, q in enumerate(quotes) if not any(i != j and keys[i] in k for j, k in enumerate(keys))]
     boxed = [p.boxed_warning for p in parts if p.boxed_warning]
     doses = _union([d for p in parts for d in p.doses], lambda d: (d.low, d.high, _key(d.unit), _key(d.per_unit), _key(d.quote)))
     return Extraction(labeler=labelers[0] if labelers else None, products=products,

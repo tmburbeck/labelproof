@@ -5,7 +5,7 @@ Ways to improve quality that are outside the current plan. Nothing here is neede
 
 ## What we have tried so far
 
-The same 10 development labels, except the last three rows, so every figure is rough.
+The same 10 development labels, except the last four rows, so every figure is rough.
 
 | Setup | Accepted | Strength F1 | Median time per label |
 |---|---|---|---|
@@ -16,6 +16,7 @@ The same 10 development labels, except the last three rows, so every figure is r
 | Qwen3.5 4B, prompt v6, **all 50 labels** | 8 of 50 | 0.72 | 7 min (mean 9) |
 | Qwen3.5 4B, prompt v7, **50 fresh labels** | 20 of 50 | 0.75 | 2 min |
 | Qwen3.5 4B, prompt v7, **50 more unseen labels, rules 1.12.0** | 15 of 50, plus 13 without doses | 0.67 | 2 min |
+| Qwen3.5 4B, prompt v7, **40 more unseen labels, rules 1.13.0** | 11 of 40, plus 6 without doses | 0.75 | 2 min |
 
 Prompts were tuned on those 10 labels, and they flattered the model: v6 accepted 4 of the 10 and only 4 of the other 40.
 
@@ -24,6 +25,8 @@ answers, accepts 9 labels instead of 8. Not adopted yet: most labels are blocked
 
 **Adopted: releasing the rest of a record when only its doses fail.** First ruled out, because under prompt v6 4 of 12 such labels also had an unreported
 missing item or wrong strength. The rules added since changed that. See [decision 3](architecture/DECISIONS.md#3-one-blocking-finding-withholds-the-whole-document-unless-it-is-about-a-dose).
+
+**Adopted: comparing the company with the name printed at the top of the label.** See [postmortem 2](postmortems/PM-002-wrong-company.md).
 
 **Tried and dropped: a rule that every strength in Dosage Forms must be extracted.** It caught 8 of 18 planted omissions and blocked 23 of 47 correct records.
 
@@ -38,7 +41,7 @@ correct strengths were also fixed, so part of the rise in accepted labels comes 
 | Let the model pick from quotes that code has already found | Changed quotes, because the model would no longer type them | More code. Facts the code does not find would be lost |
 | A larger or newer free model | Most problems | More memory and time. May not fit a 16 GB laptop |
 | Two free models that must agree | Wrong facts that are quoted correctly, which no rule catches today | About twice the time, and more labels for a person to review |
-| A rule that compares the company with the name printed at the top of the label | A manufacturer named instead of the repackager, which was released once | Some correct records would be blocked |
+| Read a scrambled PDF again with `pdftotext` | About 1 label in 700, now sent to a person | A second reader whose text the rules were not tuned on |
 | A rule that finds dose limits ("should not exceed") and requires each one | Dose limits left out without a warning | More labels released without doses |
 | Fine-tune a small free model on labels outside both splits | Format and quoting mistakes | Needs a GPU, and strict checks that no test label is used |
 

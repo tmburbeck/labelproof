@@ -21,6 +21,8 @@ model read 150 test labels chosen in advance:
 | **Released with a wrong value** | **6 of the 88 released** (6.8%; the target is under 1%) |
 | Released with something missing | 12 of the 88 released (13.6%; the target is 2%) |
 
+The errors led to new rules, and a stress test then put 2,100 labels through the system without losing one. On 40 more unseen labels the model released 17, one of them scored wrong.
+
 Read by hand, five of the six are real errors, and one matches the label. See [the results](docs/RESULTS.md), [what they can support](docs/LIMITATIONS.md),
 [the plan](docs/PLAN.md), or [run it yourself](docs/RUN-LOCAL.md).
 
@@ -49,6 +51,7 @@ uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run oracle=data/
 | [RUN-LOCAL](docs/RUN-LOCAL.md) | How to run it on your own computer for free |
 | [BUGLOG](docs/BUGLOG.md) | Each bug found and its fix |
 | [RESULTS](docs/RESULTS.md) | How well it did on the benchmark, and what went wrong |
+| [Postmortems](docs/postmortems/README.md) | Five failures: what happened, why, and before and after |
 | [LIMITATIONS](docs/LIMITATIONS.md) | What the results can and cannot support |
 | [FUTURE-RESEARCH](docs/FUTURE-RESEARCH.md) | Untested ideas for better quality, with free and paid kept apart |
 

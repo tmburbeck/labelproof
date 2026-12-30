@@ -341,3 +341,29 @@ def test_requeueing_takes_the_partial_record_back_until_it_is_read_again(partial
     partial.stub.answer = GOOD
     partial.worker(partial.run).work()
     assert partial.one("SELECT payload, missing FROM pipeline.released_extractions") == (GOOD, [])
+
+
+def test_a_document_without_a_text_is_dead_lettered_and_not_lost(pipe):
+    """A PDF that cannot be read used to be left out of the run without a word."""
+    pipe.docs(3)
+    pipe.conn.execute("DELETE FROM pipeline.document_texts WHERE id = (SELECT min(id) FROM pipeline.document_texts)")
+    run = pipe.start()
+    pipe.worker(run).work()
+    assert pipe.conn.execute("SELECT total, accepted, dead_letter, in_flight FROM pipeline.run_reconciliation").fetchone() == (3, 2, 1, 0)
+    assert pipe.conn.execute("SELECT reason FROM pipeline.dead_letters").fetchall() == [("parse_failed",)]
+
+
+def test_a_scrambled_text_is_dead_lettered_before_the_model_sees_it(pipe):
+    pipe.docs(1, text="WPh Ays RicF i A a n R s I NT o S tO alD C Ia U r M e " * 20)
+    run = pipe.start()
+    pipe.worker(run).work()
+    reason, detail = pipe.conn.execute("SELECT reason, detail->>'error' FROM pipeline.dead_letters").fetchone()
+    assert reason == "parse_failed" and "scrambled" in detail
+    assert not pipe.stub.requests
+
+
+def test_a_case_whose_pdf_could_not_be_read_is_loaded_without_a_text(pipe, tmp_path):
+    case = {"doc_id": "x", "version": "1", "stratum": "other/older", "source_sha256": "a" * 64, "xml_sha256": "b" * 64, "gold": {}, "text": None}
+    (tmp_path / "c.jsonl").write_text(json.dumps(case) + "\n")
+    assert load(pipe.conn, tmp_path / "c.jsonl", "dev") == 1
+    assert pipe.conn.execute("SELECT (SELECT count(*) FROM pipeline.documents), (SELECT count(*) FROM pipeline.document_texts)").fetchone() == (1, 0)

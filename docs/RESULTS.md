@@ -92,6 +92,59 @@ The small model read them with the same prompt and rules. The larger model was n
 
 No sign that this model answers strengths from memory. With 0 of 39 clear answers, a rate of up to about 9% cannot be ruled out.
 
+## The new rules on 40 unseen labels (run `fresh3-v7`, 2026-12-30)
+
+The benchmark inspired ruleset 1.13.0, so it cannot test it. These 40 development-side labels were read by the small model with the rules frozen, and the score was stored before any record was read.
+
+| | 40 unseen labels, rules 1.13.0 |
+|---|---|
+| Released in full | 11 (27.5%) |
+| Released without doses | 6 |
+| Held back | 23 |
+| Released with a wrong value, as scored | 1 of 17 (5.9%, 95% interval 1.0% to 27.0%) |
+| Released with something missing, as scored | 2 of 17 |
+| Strength / NDC / company F1 | 0.747 / 0.923 / 0.974 |
+
+**The three flagged records, read against their labels by the author of the rules:**
+- **Wrong value:** the record says 300 mg/1.62 mL and the key 185 mg/mL. The label prints both, so this is rounding and not a mistake. The scored figure stays as it is.
+- **Missing, 1:** the key has product codes that this label prints only in its package labeling. The record has the codes from How Supplied.
+- **Missing, 2:** the record covers 81% of a contraindications section, under the scorer's floor. Its three listed reasons are all there.
+
+**What the new rules did:** in 2 of the 17 released records the model named the manufacturer or brand company, and FIX-05 put in the right one. Without it, 3 of 17 would have been scored wrong. VOL-02 fired once, on a record other rules
+also blocked. LAB-01 never had to block anything.
+
+**Limits:** 17 released records are far too few to show a rate under 1%. The accept rate is lower than on the benchmark (42%), on a sample too small to say why. None of the 40 is an oral liquid, because no unused one was left, so the
+syrup error is not tested here. Two of the 40 were used to correct how the company line is read, before the run.
+
+Stored in `evals/results/fresh-3/`.
+
+## Stress test: 2,100 real labels, no model (2026-12-30)
+
+**This says nothing about a model's accuracy.** A stand-in answered in the model's place, and failed on purpose for about one label in four. Everything else was real: the PDFs, database, queue, retries, rules
+and dead letters. Four workers ran at once, and one was killed without warning about every 8 seconds.
+
+| Run `stress-2` | Labels |
+|---|---|
+| Released in full | 92 |
+| Released without doses, marked **DOSES MISSING** (the stand-in never gives doses) | 1,538 |
+| Held back for a person | 470 |
+| **Lost, stuck, or ended somewhere unexpected** | **0** |
+
+| Planned failure | Labels | Ended as |
+|---|---|---|
+| Too many requests: once / every time | 95 / 24 | Recovered on retry / dead letter `rate_limited` |
+| Server error: once / every time | 71 / 17 | Recovered / `api_error` |
+| Broken JSON: once / every time | 62 / 42 | Recovered / `schema_invalid` |
+| No answer in time: once / every time | 14 / 9 | Recovered / `api_error` |
+| Answer cut off | 104 | `output_truncated` |
+| Strength ten times too large | 97 | `guardrail_block`, all 97 |
+| Kills its worker every time | 10 | `attempts_exhausted` |
+| PDF unreadable or scrambled (not planned) | 3 | `parse_failed` |
+
+It took 10 minutes, mostly waiting between retries, with 73 random kills and 6,345 stand-in calls. The labels are development side only; the longest has 185,000 characters and 24 had to be split into parts.
+
+**The first run, `stress-1`, failed.** It lost a label before it began and gave up on three healthy ones. Those bugs were fixed before `stress-2`. See the [postmortems](postmortems/README.md).
+
 ## Tokens and cost, recalculated from the call log
 
 | Run | Labels | Calls | Tokens in / out | Paid |

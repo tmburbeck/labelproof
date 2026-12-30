@@ -8,8 +8,8 @@ from __future__ import annotations
 import re
 
 from .citations import Source
-from .guardrails import Finding, Severity, verify
-from .models import Extraction, Quoted
+from .guardrails import Finding, Severity, company_line, is_company, verify
+from .models import Cited, Extraction, Quoted
 from .units import UnitError, find_quantities, lookup, parse_number
 
 
@@ -60,6 +60,11 @@ def repair(x: Extraction, text: str, drawn_boxes: list[str] | None = None) -> li
 
     def note(rule: str, path: str, message: str) -> None:
         notes.append(Finding(rule, Severity.WARN, path, message))
+
+    # The title names the company the label belongs to. Models often give the manufacturer that a repackager's label also prints.
+    if (line := company_line(text)) and not (x.labeler and is_company(x.labeler.value, line)):
+        note("FIX-05", "labeler", f"{line!r} taken from the label's title; the model gave {x.labeler.value if x.labeler else None!r}")
+        x.labeler = Cited(value=line, quote=line)
 
     for i, p in enumerate(x.products):
         for j, g in enumerate(p.ingredients):

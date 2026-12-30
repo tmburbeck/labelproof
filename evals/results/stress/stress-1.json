@@ -1,0 +1,116 @@
+{
+ "run": "stress-1",
+ "model": "none: a stand-in answered",
+ "ok": false,
+ "reconciliation": {
+  "total": 2099,
+  "accepted": 92,
+  "accepted_without_doses": 1535,
+  "dead_letter": 472,
+  "in_flight": 0,
+  "cost_usd": 0.0
+ },
+ "never_loaded": [],
+ "by_fault": {
+  "broken_json_always": {
+   "dead_letter: schema_invalid": 42,
+   "labels": 42
+  },
+  "broken_json_once": {
+   "accepted_without_doses": 54,
+   "labels": 62,
+   "accepted": 5,
+   "dead_letter: guardrail_block": 3
+  },
+  "cut_off": {
+   "dead_letter: output_truncated": 104,
+   "labels": 104
+  },
+  "error_500_always": {
+   "dead_letter: api_error": 17,
+   "labels": 17
+  },
+  "error_500_once": {
+   "accepted_without_doses": 63,
+   "labels": 71,
+   "accepted": 4,
+   "dead_letter: guardrail_block": 4
+  },
+  "kills_worker": {
+   "dead_letter: attempts_exhausted": 10,
+   "labels": 10
+  },
+  "none": {
+   "accepted_without_doses": 1327,
+   "labels": 1554,
+   "dead_letter: guardrail_block": 145,
+   "accepted": 79,
+   "dead_letter: attempts_exhausted": 3
+  },
+  "rate_limit_always": {
+   "dead_letter: rate_limited": 24,
+   "labels": 24
+  },
+  "rate_limit_once": {
+   "accepted_without_doses": 79,
+   "labels": 95,
+   "dead_letter: guardrail_block": 12,
+   "accepted": 4
+  },
+  "timeout_always": {
+   "dead_letter: api_error": 9,
+   "labels": 9
+  },
+  "timeout_once": {
+   "accepted_without_doses": 12,
+   "labels": 14,
+   "dead_letter: guardrail_block": 2
+  },
+  "wrong_number": {
+   "dead_letter: guardrail_block": 97,
+   "labels": 97
+  }
+ },
+ "unexpected": [
+  {
+   "doc_id": "f67d727f-b9ca-aec0-e053-2995a90aab69",
+   "fault": null,
+   "state": "dead_letter",
+   "reason": "attempts_exhausted",
+   "attempts": 5
+  },
+  {
+   "doc_id": "1cf7cc57-0577-3ec9-e063-6294a90ae4a9",
+   "fault": null,
+   "state": "dead_letter",
+   "reason": "attempts_exhausted",
+   "attempts": 5
+  },
+  {
+   "doc_id": "44b6cefc-7638-4437-95e7-8f239f66a9d4",
+   "fault": null,
+   "state": "dead_letter",
+   "reason": "attempts_exhausted",
+   "attempts": 5
+  }
+ ],
+ "model_calls": 6407,
+ "faults_sent": {
+  "cut_off": 104,
+  "rate_limit_once": 95,
+  "rate_limit_always": 120,
+  "error_500_once": 71,
+  "timeout_always": 19,
+  "broken_json_always": 84,
+  "broken_json_once": 62,
+  "wrong_number": 294,
+  "error_500_always": 85,
+  "timeout_once": 14,
+  "kills_worker": 50
+ },
+ "workers": 4,
+ "workers_killed_at_random": 81,
+ "stopped_early": false,
+ "seconds_preparing": 11,
+ "seconds_running": 651
+}

@@ -96,3 +96,15 @@ def test_disagreement_between_parts_is_blocked(good, text):
     merged, conflicts = chunker.merge([a, b])
     assert conflicts == ["labeler", "products.ndcs 12345-678-90"]
     assert "ENV-04" in {f.rule for f in verify(merged.model_dump(), text, conflicts=conflicts).blocks()}
+
+
+def test_merging_hundreds_of_quotes_cleans_each_only_a_few_times(good, monkeypatch):
+    """Three long labels used to stall here for over a minute, five times, until their attempts ran out."""
+    calls, real = [], chunker.normalise
+    monkeypatch.setattr(chunker, "normalise", lambda s: calls.append(1) or real(s))
+    good["contraindications"] = [{"quote": f"Sentence number {i} of a long section."} for i in range(500)]
+    whole = Extraction.model_validate(good)
+    good["contraindications"] = []
+    merged, _ = chunker.merge([whole, Extraction.model_validate(good)])
+    assert len(merged.contraindications) == 500
+    assert len(calls) < 2000

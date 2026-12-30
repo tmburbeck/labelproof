@@ -1,7 +1,6 @@
 # Limitations
 
 What the results of this project can and cannot support. Read this before quoting any number from it.
-Limits that depend on a run not yet done are marked *planned*.
 
 ## The benchmark is a sample
 
@@ -31,10 +30,10 @@ even if it finds no errors:
 So **the 1% gate will be reported as not met**, and the limit will not be loosened to make it pass. Running all 500 would not be enough either: at the 30% to 40%
 accept rates seen so far it gives 150 to 200 accepted and supports "under 2.5%" at worst and "under 1.9%" at best. Raising the accept rate matters more than adding labels.
 
-## The stress test does not run a model on 2,000 documents (*planned*)
+## The stress test does not run a model on 2,000 documents
 
-All 2,000+ documents go through the real queue, database, rules and dead-letter handling. The model's part is played by a stand-in that
-returns stored or deliberately broken answers. That tests whether documents get lost, repeated or wrongly released under load. It says
+All 2,100 labels go through the real queue, database, rules and dead-letter handling. The model's part is played by a stand-in that
+returns the answer key, without doses, or deliberately broken answers. That tests whether documents get lost, repeated or wrongly released under load. It says
 nothing about how accurate a model is on 2,000 documents, or how fast. Model failures come only from the labels a real model has read.
 
 ## What is not measured
@@ -50,10 +49,9 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 ## What the checks miss
 
 - **A real quote attached to the wrong fact.** In fault injection, 285 of 390 were caught.
-- **The volume behind a liquid's strength.** On the benchmark, a syrup with 2 mg in each 5 mL was released as 2 mg. The quote was genuine and stopped short
-  of the volume. The larger model did the same with a cream: 20 mg per gram was released as 20 mg, although its own quote says "per gram".
-- **The wrong company.** Nothing checks that the company named is the one responsible for the label. On the benchmark, 4 of 88 released records
-  named the wrong one.
+- **A wrong volume or weight.** Ruleset 1.13.0 blocks a liquid or cream whose strength lost its volume, after two such records were released on the benchmark.
+  A volume that is there but wrong, and an injection that lost its volume, may still pass.
+- **The company, outside DailyMed.** The rule reads it from DailyMed's title block. A document without one is not checked.
 - **One strength left out,** when every product code is there. 0 of 86 were caught. A whole product left out, code included, was caught 62 times of 63.
 - **Correct records are also blocked.** 89 of 500 perfect test records went to a person, mostly because the strength is not in the text
   in a comparable form.
@@ -72,6 +70,7 @@ A new rule blocks that one. The next unseen kind may pass too.
   so the comparison is between a smaller and a larger model, not between quick and careful thinking.
 - The same author wrote the rules and the injected faults, and reviewed the released records by eye. Nobody independent or medically trained has.
 - The test labels are meant to be seen as totals only. On 2026-12-29 the assistant saw why about 40 of them were blocked (bug 57). No rule was changed because of it.
+- **Rules VOL-01, VOL-02 and LAB-01 were written after reading benchmark errors,** so the benchmark can no longer measure them. The published benchmark figures are from before them.
 - One rule, UNIT-03, was adjusted four times with the test totals in view, so for that rule the test split is not untouched.
 - **The model comparison covers only 50 labels.** That is too few to say which model is more accurate.
 - Results describe small, compressed open models on one computer. They say little about larger or paid models.

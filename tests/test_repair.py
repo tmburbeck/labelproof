@@ -62,3 +62,10 @@ def test_a_range_with_equal_ends_is_one_amount(x, text):
     d = x.doses[0]
     d.quote, d.low, d.high, d.unit, d.per_unit = "one 5 mg tablet two to three times a day", "5", "5", "mg", None
     assert "FIX-04" in [n.rule for n in repair(x, text)] and d.high is None
+
+
+def test_the_company_is_taken_from_the_title_when_the_model_names_another(x, text):
+    page = "ACMEDIG- digoxin solution\nBryant Ranch Prepack\n----------\n" + text
+    assert [n.rule for n in repair(x, page)] == ["FIX-05"]
+    assert (x.labeler.value, x.labeler.quote) == ("Bryant Ranch Prepack", "Bryant Ranch Prepack")
+    assert repair(x, page) == []

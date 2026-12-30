@@ -11,6 +11,7 @@ import review
 @pytest.fixture
 def files(tmp_path, good, text):
     cases, run = tmp_path / "cases.jsonl", tmp_path / "run.jsonl"
+    good["products"][0]["dosage_form"] = {"value": "Tablets", "quote": "Tablets"}  # a wrong strength on a liquid is caught by rule VOL-02
     bad = json.loads(json.dumps(good))
     bad["products"][0]["ingredients"][0]["unit"] = "mg"
     records = {f"d{i}": good for i in range(5)} | {"blocked": bad}

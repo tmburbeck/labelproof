@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from labelproof.guardrails import Severity, Verdict, uncovered, verify
+from labelproof.guardrails import Severity, Verdict, company_line, uncovered, verify
 
 
 def rules(x, text, severity=Severity.BLOCK, **kw):
@@ -74,12 +74,12 @@ def test_a_denominator_may_come_first_and_cannot_be_dropped(good, text):
     ing(good)["quote"] = "digoxin 7 mcg as the base."  # the label around the quote still says "Each 5 mL"
     assert not rules(good, text + "\n" + line)
     ing(good).update(per_value=None, per_unit=None)
-    assert rules(good, text + "\n" + line) == {"UNIT-03"}
+    assert rules(good, text + "\n" + line) == {"UNIT-03", "VOL-02"}
 
 
 def test_a_quote_that_stops_before_the_denominator_is_blocked(good, text):
     ing(good).update(quote="50 mcg", per_value=None, per_unit=None)
-    assert rules(good, text) == {"UNIT-03"}
+    assert rules(good, text) == {"UNIT-03", "VOL-02"}
 
 
 def test_capitals_in_a_name_only_warn_but_stay_exact_elsewhere(good, text):
@@ -96,7 +96,7 @@ def test_capitals_in_a_name_only_warn_but_stay_exact_elsewhere(good, text):
 def test_a_bare_quote_with_two_meanings_cannot_support_a_strength_without_its_denominator(good, text):
     text = text.replace("50 mcg/mL.", "50 mcg/mL and 7 mcg/mL.") + "\nEach mL contains digoxin 7 mcg. Inject 7 mcg once."
     ing(good).update(quote="7 mcg", value="7", per_value=None, per_unit=None)
-    assert rules(good, text) == {"UNIT-03"}
+    assert rules(good, text) == {"UNIT-03", "VOL-02"}
     ing(good).update(per_unit="mL")
     assert not rules(good, text)
 
@@ -344,3 +344,46 @@ def test_an_inactive_ingredient_listed_as_active_is_blocked(good, text):
                                                "quote": "phenol 5 mg/mL"})
     assert {f.rule for f in verify(good, text).blocks()} >= {"STR-04"}
     assert "STR-04" not in {f.rule for f in verify(good, text.replace("----------\n", "")).findings}  # no title line: nothing to compare with
+
+
+@pytest.mark.parametrize(("quote", "form", "rule"), [
+    ("20 mg (2% w/w) of digoxin, USP per gram", "cream", "VOL-01"),      # the skin cream of the benchmark
+    ("Each 5 mL contains digoxin 20 mg", "tablet", "VOL-01"),
+    ("digoxin 20 mg", "syrup", "VOL-02"), ("digoxin 20 mg", "oral solution", "VOL-02"),   # the cough syrup of the benchmark
+    ("digoxin 20 mg", "powder, for solution", None), ("digoxin 20 mg", "injection, solution", None), ("digoxin 20 mg", "tablet", None),
+    ("20 mg of digoxin in each 20 mL vial", "injection", None)])
+def test_an_amount_that_lost_its_volume_is_blocked(quote, form, rule, good, text):
+    ing(good).update(quote=quote, value="20", unit="mg", per_value=None, per_unit=None)
+    good["products"][0]["dosage_form"] = {"value": form, "quote": form}
+    found = rules(good, f"{text}\n{quote}\n{form}\n")
+    assert {r for r in found if r.startswith("VOL")} == ({rule} if rule else set())
+
+
+def test_a_single_packet_of_gel_may_have_a_bare_amount(good, text):
+    ing(good).update(quote="digoxin 20 mg", value="20", unit="mg", per_value=None, per_unit=None)
+    good["products"][0]["dosage_form"] = {"value": "gel", "quote": "gel"}
+    page = text + "\nHOW SUPPLIED\nDigoxin gel, digoxin 20 mg per packet. NDC 12345-678-90"
+    assert "VOL-02" not in rules(good, page)
+    assert "VOL-02" in rules(good, page.replace("per packet", "in a tube of 30 g"))
+
+
+TITLE = "ACMEDIG- digoxin solution\nBryant Ranch Prepack\n{note}----------\nManufactured by Acme Labs Inc.\n"
+
+
+@pytest.mark.parametrize("note", ["", "Reference Label Set Id: 1-2-3\n",
+                                  "Disclaimer: This drug has not been found by FDA to be safe\nand effective, click here.\n",
+                                  "Disclaimer: This homeopathic product has not been evaluated\nfor safety or efficacy.\n"])
+def test_the_company_must_be_the_one_in_the_title(note, good, text):
+    page = TITLE.format(note=note) + text
+    for value, ok in (("Acme Labs", False), ("ACMEDIG", False), ("Bryant Ranch Prepack", True), ("Bryant Ranch", True)):
+        good["labeler"] = {"value": value, "quote": value}
+        assert ("LAB-01" not in rules(good, page)) == ok, value
+    good["labeler"] = {"value": "Acme Labs", "quote": "Acme Labs"}
+    assert "LAB-01" not in rules(good, text)  # no title block: nothing to compare with
+
+
+def test_a_company_name_over_two_lines_is_read_whole():
+    name = "The University of Utah DBA Cyclotron Radiochemistry Lab / Huntsman Cancer Institute"
+    assert company_line("FLUDEOXYGLUCOSE- fludeoxyglucose injection\n" + name.replace("Cancer ", "Cancer\n") + "\n----------\n") == name
+    long_product = "ACMEDIG- digoxin and a very long list of other ingredients that goes on, and on,\nsolution\nAcme Labs\n----------\n"
+    assert company_line(long_product) == "Acme Labs"

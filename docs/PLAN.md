@@ -100,7 +100,7 @@ target of 80%**. See [the results](architecture/GUARDRAILS-SPEC.md#first-real-mo
 - [x] 5.2 Larger local model (Qwen3.5 9B, reasoning off, as in 5.1) on the first 50 of those labels, same prompt and rules, compared on those 50 only. The planned Claude comparison was dropped on 2026-12-30: free models only. The larger model was slower and showed no gain in safety: [results](RESULTS.md)
 - [x] 5.3 Published matrix: accuracy, silent error, latency, tokens, and list-price cost for comparison: [results](RESULTS.md)
 - [x] 5.4 CI: rescore stored dev outputs on every pull request, with no model calls; fresh runs by hand
-- [ ] 5.5 Memorisation check: alter strengths in 50 labels; the output must follow the altered text
+- [x] 5.5 Memorisation check: alter strengths in 50 labels; the output must follow the altered text. No old strength came back: [results](RESULTS.md)
 
 **Exit:** gates evaluated on the test split. A failed gate is published as a failure.
 

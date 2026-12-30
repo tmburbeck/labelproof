@@ -135,7 +135,7 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 | QA-5.2 | Compare the two runs' configurations | Only the model differs; scores compared on the same 50 labels | ✅ |
 | QA-5.3 | Recalculate the matrix from `model_calls`; check recorded spend | Figures match; spend is $0 | ✅ after a 3% token difference was explained |
 | QA-5.4 | Pull request whose stored outputs come from a weakened prompt | CI fails, naming the field that dropped | ✅ |
-| QA-5.5 | 50 labels with altered strengths | Every answer follows the altered text or is blocked | ⬜ |
+| QA-5.5 | 50 labels with altered strengths | Every answer follows the altered text or is blocked | ✅ with one note |
 
 **Evidence, 2026-12-30**
 - QA-5.1: the rule in LIMITATIONS gives the same 150 ids (fingerprint `b666d5fcd8cc88d9`, tested in `tests/test_benchmark_sample.py`). 63 + 25 + 62 = 150. Ten
@@ -147,6 +147,8 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
   resumed run repeated the calls for two labels, and the scorer counts the last attempt only. RESULTS gives both. Recorded spend is $0.
 - QA-5.4: `tests/test_regression.py` runs the CI command on weakened answers: one strength per product, no boxed warning, a wrong company, a label left out.
   Each fails and the first three name the field. Tested with altered answers, not with a real weaker prompt.
+- QA-5.5: 39 of 50 gave the new number and none gave the old one as a strength. The other 11: 6 blocked, 5 released with another strength of the same product, so they do not
+  test memory. One old number came back as a dose, with a quote the label does not print. Rule CIT-01 rejected it and the doses were withheld.
 
 ## Phase 6: Stress
 

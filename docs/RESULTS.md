@@ -74,6 +74,24 @@ The larger model's two records scored wrong:
 
 The small model's one is a repackaged drug with the manufacturer named instead of the repackager, already in the list of six. So each model released one real error here.
 
+## Does the model read the label, or remember the drug? (2026-12-30)
+
+One strength was changed to an odd number throughout the text of 50 development labels, for example 20 mg to 23 mg. A model answering from memory would give the old number.
+The small model read them with the same prompt and rules. The larger model was not tested this way.
+
+| Strength the model gave | Released | Held back |
+|---|---|---|
+| The new number: it read the label | 28 | 11 |
+| **The old number: it remembered** | **0** | **0** |
+| Neither | 5 | 6 |
+
+- **Neither, released (5):** each gave a different strength of the same product, such as `2,000 mg/100 mL` where the changed number was the `20 mg/mL` beside it. These labels do not test memory.
+- **Neither, held back (6):** three answers were cut off, and three gave another amount.
+- **One old number came back as a dose.** On a diazepam label the model quoted a dose of "20 mg", which the altered label does not print. A dose table there still
+  lists 20 without a unit, so it may have been read or remembered. The quote rule rejected it, and the record was released marked **DOSES MISSING**.
+
+No sign that this model answers strengths from memory. With 0 of 39 clear answers, a rate of up to about 9% cannot be ruled out.
+
 ## Tokens and cost, recalculated from the call log
 
 | Run | Labels | Calls | Tokens in / out | Paid |
@@ -103,4 +121,9 @@ uv run python evals/benchmark_sample.py --cases data/test/cases.jsonl --size 50 
 gunzip -c evals/results/benchmark/run-larger-50.jsonl.gz > runs/bench9-50.jsonl
 uv run python -c "import json; d = lambda l: json.loads(l)['doc_id']; k = {d(l) for l in open('data/test/benchmark-50.jsonl')}; open('runs/bench-small-50.jsonl', 'w').writelines(l for l in open('runs/bench-150.jsonl') if d(l) in k)"
 uv run python evals/score.py --cases data/test/benchmark-50.jsonl --run small=runs/bench-small-50.jsonl --run larger=runs/bench9-50.jsonl
+
+# the memory check
+gunzip -c evals/results/benchmark/altered-50-labels.jsonl.gz > data/dev/altered.jsonl
+gunzip -c evals/results/benchmark/run-altered-50.jsonl.gz > runs/altered.jsonl
+uv run python evals/memorisation.py report --cases data/dev/altered.jsonl --run runs/altered.jsonl
 ```

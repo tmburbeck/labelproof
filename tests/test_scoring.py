@@ -65,6 +65,7 @@ def test_silent_and_caught_errors_are_separated(case, good):
     caught["products"][0]["ingredients"][0]["unit"] = "mg"  # contradicts its quote
     silent["products"][0]["ingredients"][0].update(  # a real quote for the wrong strength
         value="125", per_value=None, per_unit=None, quote="125 mcg")
+    silent["products"][0]["dosage_form"] = {"value": "Tablets", "quote": "Tablets"}  # as a solution, rule VOL-02 would catch it
     cases = [{**case, "doc_id": k} for k in ("caught", "silent")]
     v = score_run(cases, {"caught": {"extraction": caught}, "silent": {"extraction": silent}})["verification"]
     assert (v["caught_docs"], v["silent_wrong_docs"], v["false_alarm_docs"]) == (1, 1, 0)
@@ -117,6 +118,7 @@ def test_records_without_doses_are_counted_apart_and_their_errors_still_count(ca
     part = copy.deepcopy(good)
     part["doses"][0]["quote"] = "not on the label"
     part["products"][0]["ingredients"][0].update(value="125", per_value=None, per_unit=None, quote="125 mcg")
+    part["products"][0]["dosage_form"] = {"value": "Tablets", "quote": "Tablets"}
     r = score_run([{**case, "doc_id": k} for k in ("full", "part")], {"full": {"extraction": good}, "part": {"extraction": part}})
     v = r["verification"]
     assert r["outcomes"] == {"accepted": 1, "accepted_without_doses": 1, "dead_letter": 0, "no_output": 0}

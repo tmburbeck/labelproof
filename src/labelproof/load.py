@@ -35,9 +35,10 @@ def load(conn: psycopg.Connection, cases: Path, split: str) -> int:
                 if same[0] != c["source_sha256"]:
                     raise ValueError(f"{c['doc_id']} version {c['version']} is already loaded with different content")
                 continue
-            conn.execute("INSERT INTO pipeline.document_texts (document_id, parser, parser_version, content, drawn_boxes) "
-                         "VALUES (%s, %s, %s, %s, %s)",
-                         (row[0], *_parser(c["text_source"]), c["text"], c.get("drawn_boxes") or []))
+            if c["text"] is not None:  # None: the PDF could not be read. The document is kept, and a run sends it to the dead-letter queue.
+                conn.execute("INSERT INTO pipeline.document_texts (document_id, parser, parser_version, content, drawn_boxes) "
+                             "VALUES (%s, %s, %s, %s, %s)",
+                             (row[0], *_parser(c["text_source"]), c["text"], c.get("drawn_boxes") or []))
             conn.execute("INSERT INTO evals.answer_keys (document_id, split, stratum, gold, xml_sha256) VALUES (%s, %s, %s, %s, %s)",
                          (row[0], split, c["stratum"], json.dumps(c["gold"]), c["xml_sha256"]))
             added += 1

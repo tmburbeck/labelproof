@@ -6,6 +6,7 @@ job state are committed together. Stopping and starting again is safe: finished 
 
 from __future__ import annotations
 
+import re
 import subprocess
 import time
 from dataclasses import dataclass
@@ -24,6 +25,8 @@ from labelproof.sections import pick
 
 BREAKER_AFTER = 50
 BREAKER_RATE = 0.5
+# Text printed over other text comes out letter by letter. In 2,099 labels the scrambled ones reach 70% and the next highest is 16%.
+SCRAMBLED_ABOVE = 0.3
 STOPPED = {"max_tokens": "output_truncated", "refusal": "refusal", "schema_enforcement_failed": "schema_invalid"}
 
 
@@ -63,10 +66,11 @@ def start_run(conn: psycopg.Connection, client, name: str, split: str, *, limit:
     commit, dirty = _git()
     with conn.transaction():
         texts = conn.execute(
-            """SELECT t.document_id, t.parser, t.parser_version FROM pipeline.document_texts t
-               JOIN evals.answer_keys k USING (document_id) JOIN pipeline.documents d ON d.id = t.document_id
+            # A document without a text is queued too: it must end in the dead-letter queue, not disappear.
+            """SELECT d.id, t.parser, t.parser_version FROM pipeline.documents d
+               JOIN evals.answer_keys k ON k.document_id = d.id LEFT JOIN pipeline.document_texts t ON t.document_id = d.id
                WHERE k.split = %s ORDER BY d.source_id LIMIT %s""", (split, limit)).fetchall()
-        parsers = {t[1:] for t in texts}
+        parsers = {t[1:] for t in texts if t[1]}
         if len(parsers) != 1:
             raise RunMismatch(f"a run needs documents from exactly one parser version, found {sorted(parsers) or 'no documents'}")
         i, (parser, version) = _identity(client), parsers.pop()
@@ -78,6 +82,11 @@ def start_run(conn: psycopg.Connection, client, name: str, split: str, *, limit:
              Jsonb(_settings(client) | {"uncommitted_changes": dirty, "split": split}))).fetchone()[0]
         conn.cursor().executemany("INSERT INTO pipeline.jobs (run_id, document_id) VALUES (%s, %s)", [(run, t[0]) for t in texts])
     return run
+
+
+def single_letters(text: str) -> float:
+    words = re.findall(r"[A-Za-z]+", text)
+    return sum(len(w) == 1 for w in words) / len(words) if len(words) >= 50 else 0.0
 
 
 def _body(text: str, spans: Spans) -> str:
@@ -157,6 +166,8 @@ class Worker:
         if row is None:
             raise CallFailed("parse_failed", "no text stored for this document", False)
         text_id, text, boxes = row
+        if (share := single_letters(text)) > SCRAMBLED_ABOVE:
+            raise CallFailed("parse_failed", f"the text is scrambled: {share:.0%} of its words are single letters", False)
         wanted = {q: pick(text, q, boxes) or [(0, len(text))] for q in prompt.QUESTIONS}
         chunks = self._chunks(job, text_id, text, wanted)
         parts = []

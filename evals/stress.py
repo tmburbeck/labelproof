@@ -34,7 +34,14 @@ from fault_injection import oracle, tenfold
 
 from labelproof.client import LlamaServer
 from labelproof.load import load
-from labelproof.worker import RunMismatch, RunStopped, Worker, start_run
+from labelproof.worker import (
+    SCRAMBLED_ABOVE,
+    RunMismatch,
+    RunStopped,
+    Worker,
+    single_letters,
+    start_run,
+)
 
 DEAD = {"dead_letter"}
 DONE = {"accepted", "accepted_without_doses", "dead_letter"}
@@ -48,6 +55,7 @@ PLAN = {
     "wrong_number": (5, DEAD, {"guardrail_block"}),
     "kills_worker": (0.5, DEAD, {"attempts_exhausted"}),
 }
+UNREADABLE = (0, DEAD, {"parse_failed"})
 NONE = (0, DONE, {"guardrail_block"})
 CLIENT_TIMEOUT = 5.0
 LEASE = 30.0
@@ -156,6 +164,8 @@ class Server:
 def prepare(line: str) -> tuple[str, str | None, dict]:
     """(label, fault, the stand-in's answer). A wrong number is planned only where there is a number to change."""
     case = json.loads(line)
+    if case["text"] is None or single_letters(case["text"]) > SCRAMBLED_ABOVE:
+        return case["doc_id"], "unreadable", {}
     fault, x = fault_for(case["doc_id"]), oracle(case)
     if fault == "wrong_number":
         wrong = tenfold(json.loads(json.dumps(x)), case)
@@ -182,7 +192,7 @@ def report(conn: psycopg.Connection, name: str, plan: dict[str, str | None]) -> 
     table, unexpected = {}, []
     for doc, state, attempt, reason in rows:
         fault = plan[doc]
-        _, states, reasons = PLAN.get(fault, NONE)
+        _, states, reasons = UNREADABLE if fault == "unreadable" else PLAN.get(fault, NONE)
         t = table.setdefault(fault or "none", Counter())
         t[state if state != "dead_letter" else f"dead_letter: {reason}"] += 1
         t["labels"] += 1

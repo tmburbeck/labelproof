@@ -52,8 +52,16 @@ def candidates(work: Path, held: set[str], held_ids: set[str], size: int) -> lis
 
 def _build(work: Path, out: Path, row: dict) -> None:
     path = out / "each" / f"{row['doc_id']}.json"
-    if not path.exists():
-        d.save(path, d._case(work, row).encode())
+    if path.exists():
+        return
+    try:
+        case = d._case(work, row)
+    except Exception as e:  # noqa: BLE001 - any reason: a label that cannot be read stays in the test, and the pipeline must account for it
+        key = d.answer_key(d.parse(work / "xml" / f"{row['doc_id']}.xml"))
+        case = json.dumps({"doc_id": row["doc_id"], "version": row["version"], "stratum": row["stratum"], "source_sha256": row["pdf_sha256"],
+                           "xml_sha256": row["xml_sha256"], "gold": key, "text": None, "parse_error": f"{type(e).__name__}: {e}"})
+        print(row["doc_id"], "could not be read:", e, flush=True)
+    d.save(path, case.encode())
 
 
 def main() -> None:
@@ -74,19 +82,17 @@ def main() -> None:
             print(f"{len(rows)} labels with a PDF", flush=True)
             if len(rows) >= a.size:
                 break
-    rows, failed = rows[:a.size], []
+    rows = rows[:a.size]
     with ProcessPoolExecutor() as pool:
-        jobs = {pool.submit(_build, a.work, a.out, r): r for r in rows}
+        jobs = [pool.submit(_build, a.work, a.out, r) for r in rows]
         for n, job in enumerate(as_completed(jobs), 1):
-            if e := job.exception():  # counted and named: a label that cannot be read must not vanish
-                failed.append((jobs[job]["doc_id"], f"{type(e).__name__}: {e}"))
+            job.result()
             if n % 100 == 0:
                 print(f"{n} PDFs read", flush=True)
-    bad = {doc for doc, _ in failed}
-    rows = sorted((r for r in rows if r["doc_id"] not in bad), key=lambda r: r["doc_id"])
+    rows.sort(key=lambda r: r["doc_id"])
     Path("manifests/stress.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     d.save(a.out / "cases.jsonl", b"".join((a.out / "each" / f"{r['doc_id']}.json").read_bytes() + b"\n" for r in rows))
-    print(dict(count), f"\n{len(rows)} labels written, {len(failed)} PDFs could not be read", *failed, sep="\n")
+    print(dict(count), f"\n{len(rows)} labels written")
 
 
 if __name__ == "__main__":

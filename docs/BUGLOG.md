@@ -148,6 +148,11 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 59 | Three of the 150 benchmark labels could not be loaded: the stored benchmark file still held NUL characters. Bug 47 fixed the PDF reader but not the file made before it | Benchmark | Loading the sample, before the run |
 | 60 | The published token count for the 150-label run was 3% too low. The scorer counts a label's last attempt only, and stopping and resuming the run had repeated the calls for two labels | Benchmark | Recalculating the totals from the call log |
 | 61 | The memory check's report crashed on a strength written `2,000` | Benchmark | First real run of the report |
+| 62 | A document whose PDF could not be read was left out of the run without a word, and the totals still added up | **Lost document** | Collecting 2,100 labels. [PM-003](postmortems/PM-003-document-vanished.md) |
+| 63 | Merging the parts of three long labels took over a minute, so their claims ran out and they were tried five times and given up | Pipeline | Stress run `stress-1`. [PM-005](postmortems/PM-005-merge-stall.md) |
+| 64 | The first version of the company rule took a disclaimer line, and half of a name that runs over two lines, for the company | False alarm | Checking the title line on other labels |
+| 65 | Two injected faults were not errors: "Akorn, Inc." for "Akorn", and "250 mg" for "250 mg per vial". A strength printed as a fraction crashed the injection | Benchmark | Injecting faults into 2,099 labels |
+| 66 | The stress test restarted a worker forever when the rules had changed under the run | Test tool | First trial of the stress test |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -178,6 +183,10 @@ blocks below 80% and leaves out cross-references. **44.** Rule COV-04. **45.** T
 **59.** The sample script makes the same one-for-one replacement, so the model, the rules and the scorer read the same text. Test: `test_nul_becomes_one_visible_mark_and_nothing_moves`.
 **60.** RESULTS now gives both figures and says the higher one is what the run used. Accuracy was not affected. **61.** The report now reads numbers the way the rules do.
 Test: `test_a_value_with_a_thousands_comma_is_read`.
+**62.** `start_run` queues every document, and one without a text is dead-lettered. Test: `test_a_document_without_a_text_is_dead_lettered_and_not_lost`.
+**63.** Each quote is cleaned once. Test: `test_merging_hundreds_of_quotes_cleans_each_only_a_few_times`. **64.** Notes under the company are skipped and a long name is joined.
+Tests: `test_the_company_must_be_the_one_in_the_title` and `test_a_company_name_over_two_lines_is_read_whole`. **65.** Names are compared by their words, amounts per container are
+left alone, and numbers are read the way the rules read them. **66.** A worker that refuses to continue is not replaced.
 Bugs 42 to 44 were in the rules all along. Earlier runs accepted too few labels to show them.
 
 ## Open

@@ -247,6 +247,21 @@ otherwise correct record. Cells show caught / applied. No model was involved.
 | **A product left out** | 7 / 7 | 6 / 6 | 62 / 63 | COV-04 |
 | **One strength left out** | 0 / 9 | 0 / 8 | 0 / 86 | none |
 
+**Ruleset 1.13.0 on 2,099 other labels** (the stress test's, development side, 2026-12-30), against the rules before it:
+
+| | 1.12.0 | 1.13.0 |
+|---|---|---|
+| Correct records accepted | 1,902 of 2,099 | 1,897 of 2,099 |
+| Wrong company, the manufacturer a repackager also prints | 46 / 1,054 | **1,053 / 1,053** |
+| Volume dropped from value and quote | 237 / 237 | 232 / 232 |
+| Wrong fact, real quote | 1,099 / 1,876 | 1,152 / 1,871 |
+| A product left out | 358 / 370 | 353 / 365 |
+| One strength left out | 0 / 398 | 0 / 393 |
+| Every other fault in the table above | all caught | all caught |
+
+The planted volume fault was already caught by UNIT-03. The two real cases were laid out differently, so this fault does not stand for them: see [postmortem 1](../postmortems/PM-001-amount-lost-its-volume.md).
+The 5 records newly blocked give a tablet's strength to a "solution", which is a mistake of the stand-in.
+
 Under ruleset 1.5.0 the test split gave 69 of 411 for a wrong fact with a real quote. A product left out was 0 of 92, but that fault was
 badly built (bug 50), so the two figures cannot be compared.
 

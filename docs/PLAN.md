@@ -96,8 +96,8 @@ target of 80%**. See [the results](architecture/GUARDRAILS-SPEC.md#first-real-mo
 ## Phase 5: Benchmark
 
 - [x] 5.0 Fix the scorer where it calls a right record wrong, using development labels only; publish the old score beside the new one
-- [ ] 5.1 Small local model with a strict prompt on 150 of the 500 test labels, [chosen in advance](LIMITATIONS.md)
-- [ ] 5.2 Larger local reasoning model on the first 50 of those labels, same prompt and rules, compared on those 50 only. The planned Claude comparison was dropped on 2026-12-30: free models only
+- [x] 5.1 Small local model with a strict prompt on 150 of the 500 test labels, [chosen in advance](LIMITATIONS.md). Targets missed: [results](RESULTS.md)
+- [ ] 5.2 Larger local model (Qwen3.5 9B, reasoning off, as in 5.1) on the first 50 of those labels, same prompt and rules, compared on those 50 only. The planned Claude comparison was dropped on 2026-12-30: free models only
 - [ ] 5.3 Published matrix: accuracy, silent error, latency, tokens, and list-price cost for comparison
 - [ ] 5.4 CI: rescore stored dev outputs on every pull request, with no model calls; fresh runs by hand
 - [ ] 5.5 Memorisation check: alter strengths in 50 labels; the output must follow the altered text

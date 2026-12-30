@@ -32,7 +32,7 @@ from .units import (
     same_quantity,
 )
 
-RULESET_VERSION = "1.12.0"
+RULESET_VERSION = "1.13.0"
 
 
 class Severity(StrEnum):
@@ -103,6 +103,35 @@ _DAILY = re.compile(
     r"(?:\s*(?:to|or|-|\u2013)\s*[\d.,]+\s*[A-Za-z]+(?:/[A-Za-z]+)?)?"
     r"(?:\s+of(?:\s+(?!(?:once|twice|two|three|four|five|six|times?|every|each|divided)\b)[A-Za-z]+){1,4}?)?"
     r"[\s-]*(?:total\s+daily\s+dose|(?:once\s+)?(?:daily|(?:a|per|each)\s+day))\b(?!\s+every)", re.IGNORECASE)
+
+
+# "20 mg (2% w/w) of mupirocin, USP per gram" and "2 mg in each 5 mL". Not "500 mg in each 20 mL vial", which is a container.
+_PER_AMOUNT = re.compile(
+    r"\b(?:per|(?:in\s+)?each|in\s+every)\s+(?:[\d.]+\s*)?(?:mL|millilit(?:er|re)s?|g|gm|grams?|teaspoon(?:ful)?s?|tsp)\b"
+    r"(?!\s*(?:\w+[\s-]+)?(?:vials?|ampuls?|ampoules?|ampules?|bottles?|syringes?|bags?|containers?|tubes?|packets?|cups?|tablets?|capsules?))", re.IGNORECASE)
+_SPREAD = re.compile(r"\b(?:solution|suspension|syrup|elixir|liquid|drops|cream|ointment|gel|lotion)s?\b", re.IGNORECASE)
+# Forms sold by a bare amount: a powder to be mixed, an injection in a vial, a measured spray, a single packet.
+_DRY_OR_COUNTED = re.compile(r"\b(?:for|powder|granules?|injection|spray|aerosol|patch|film|metered|kit|tablet|capsule)\b", re.IGNORECASE)
+_ONE_PIECE = re.compile(r"[\s-]*(?:(?:per|in\s+each|each|/)\s*)?(?:\w+\s+){0,2}?(?:packets?|sachets?|pumps?|actuations?|sprays?|doses?|cups?|vials?|syringes?|applicators?|ampuls?)\b", re.IGNORECASE)
+# DailyMed prints these below the company, inside the title block.
+_TITLE_NOTES = re.compile(r"^[ \t]*(?:Disclaimer:|Reference Label Set Id:)", re.MULTILINE)
+
+
+def company_line(text: str) -> str | None:
+    """The company a label belongs to. DailyMed prints it as the last line of the title block, above a row of dashes."""
+    head, line, _ = text.partition("----------")
+    if not line or len(head) > TITLE_CHARS:
+        return None
+    if note := _TITLE_NOTES.search(head):
+        head = head[:note.start()]
+    lines = [ln.strip() for ln in head.splitlines() if ln.strip()]
+    return lines[-1] if len(lines) > 1 else None  # one line alone is the product
+
+
+def is_company(value: str, line: str) -> bool:
+    """Part of the name is enough ("Bryant" for "Bryant Ranch Prepack"), and a long name may be broken over two lines."""
+    a, b = _words(value), _words(line)
+    return bool(a and b) and (a <= b or b <= a)
 
 
 def contraindications_span(text: str) -> tuple[int, int] | None:
@@ -231,6 +260,24 @@ class _Checker:
         if rivals and not any(same_amount(q) or equivalent(q, claim) for q in printed):
             seen = ", ".join(sorted({str(q) for q in rivals})[:6])
             self.add("STR-02", path, f"{claim} is not among the strengths in Dosage Forms, How Supplied and the package label ({seen})")
+
+    def lost_amount(self, path: str, form: str, value: str, unit: str, quote: str) -> None:
+        """"2 mg in each 5 mL" recorded as 2 mg: right number, right unit, and the meaning is gone. Only for a strength without a "per" part."""
+        if lookup(unit).dimension not in _WEIGHED:
+            return
+        if m := _PER_AMOUNT.search(quote):
+            self.add("VOL-01", path, f"claimed {value} {unit}, but its own quote says {m.group()!r}")
+        elif _SPREAD.search(form) and not _DRY_OR_COUNTED.search(form):
+            v, u = parse_number(value), lookup(unit)
+            told = [m for a, b in strength_places(self.src.text) for m in find_quantities(self.src.text[a:b])
+                    if m.quantity.value == v and lookup(m.quantity.unit) == u and _ONE_PIECE.match(self.src.text[a:b], m.end)]
+            if not told:
+                self.add("VOL-02", path, f"claimed {value} {unit} for a {form}, without the volume or weight that holds it")
+
+    def company(self, value: str) -> None:
+        line = company_line(self.src.text)
+        if line and not is_company(value, line):
+            self.add("LAB-01", "labeler", f"{value!r} is not the company in the label's title, {line!r}")
 
     def patch_rate(self, path: str, form: str, value: str, unit: str, per_unit: str | None) -> None:
         """A patch that releases 3.9 mg a day holds 36 mg. It is sold by the first number."""
@@ -420,6 +467,7 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
 
     if x.labeler:
         c.cited_text("labeler", x.labeler.value, x.labeler.quote)
+        c.company(x.labeler.value)
     head, line, _ = source_text.partition("----------")  # DailyMed prints "BRAND- active ingredients form", the company, then a line
     title = head.lower() if line and len(head) <= TITLE_CHARS else ""
     if not x.products:
@@ -456,6 +504,8 @@ def verify(raw: str | dict, source_text: str, *, stop_reason: str = "end_turn",
                 elif v is not None:
                     c.unit_conflict(path, v, g.unit)
                     c.strength(path, v, g.unit, g.per_value, g.per_unit, g.quote)
+                    if g.per_unit is None:
+                        c.lost_amount(path, p.dosage_form.value if p.dosage_form else "", g.value, g.unit, g.quote)
                     c.patch_rate(path, p.dosage_form.value if p.dosage_form else "", g.value, g.unit, g.per_unit)
             except UnitError:
                 pass  # already reported by UNIT-01

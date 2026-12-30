@@ -230,12 +230,33 @@ def strength_omitted(x, case):
     return x
 
 
+def volume_lost(x, case):
+    """2 mg in each 5 mL, recorded as 2 mg with a quote that stops before the volume."""
+    g = next((g for p in x["products"] for g in p["ingredients"] if g["per_unit"] in ("mL", "g")), None)
+    first = g and next((m for m in find_quantities(g["quote"]) if m.quantity.per_unit), None)
+    if not first or first.raw_number != g["value"]:
+        return None
+    end = first.start + g["quote"][first.start:].lower().find(first.raw_unit.lower()) + len(first.raw_unit)
+    g.update(per_value=None, per_unit=None, quote=g["quote"][first.start:end])
+    return x
+
+
+def wrong_company(x, case):
+    """The manufacturer a repackager's label also prints."""
+    for m in re.finditer(r"(?:manufactured|distributed|made|mfd\.?|marketed)\s+(?:by|for):?\s*([A-Z][^\n]{4,60})", case["text"], re.IGNORECASE):
+        name = m.group(1).strip()
+        if not set(name.lower().split()) & set((case["gold"]["labeler"] or "").lower().split()):
+            x["labeler"] = {"value": name, "quote": name}
+            return x
+    return None
+
+
 MUST_CATCH = [unit_swap, unit_swap_and_quote, tenfold, fabricated_quote, number_cut_from_quote,
               denominator_dropped, ndc_transposed, contraindications_missing,
-              contraindications_truncated, boxed_warning_missing, output_truncated]
+              contraindications_truncated, boxed_warning_missing, output_truncated, wrong_company]
 # Deterministic checks prove a value is in the document, not that it is the right one. These are
 # expected to escape; they are measured so the residual risk stays visible.
-KNOWN_ESCAPES = [wrong_fact_real_quote, product_omitted, strength_omitted]
+KNOWN_ESCAPES = [volume_lost, wrong_fact_real_quote, product_omitted, strength_omitted]
 
 
 def main(argv: list[str] | None = None) -> int:

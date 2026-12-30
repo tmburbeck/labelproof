@@ -44,13 +44,19 @@ def wrong_company(e):
         e["labeler"] = e["products"][0]["name"]
 
 
+def invented_warning(e):
+    """No rule asks whether the quoted words are a boxed warning, so these records are released, and only the score shows the damage."""
+    if e["products"] and not e["boxed_warning"]:
+        e["boxed_warning"] = {"quote": e["products"][0]["name"]["quote"]}
+
+
 def test_the_stored_answers_pass():
     r = check(STORED / "run-fresh2-v7.jsonl.gz")
     assert r.returncode == 0, r.stdout + r.stderr
 
 
 @pytest.mark.parametrize(("change", "named"), [(one_strength_only, "ingredient_strength F1 fell"), (no_warning, "boxed_warning F1 fell"),
-                                               (wrong_company, "released records scored wrong rose from 0")])
+                                               (wrong_company, "labeler F1 fell"), (invented_warning, "released records scored wrong rose from 0")])
 def test_worse_answers_fail_and_say_which_field(tmp_path, change, named):
     r = check(weakened(tmp_path, change))
     assert r.returncode == 1 and named in r.stdout, r.stdout + r.stderr

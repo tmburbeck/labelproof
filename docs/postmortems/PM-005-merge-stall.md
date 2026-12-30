@@ -25,6 +25,6 @@ Each quote is cleaned once.
 | | Before | After |
 |---|---|---|
 | Merging label `f67d727f` | Stopped after 75 s, unfinished | 2.5 s |
-| The three labels | `attempts_exhausted` in run `stress-1` | {THREE} in run `stress-2` |
+| The three labels | `attempts_exhausted` in run `stress-1` | Finished on the first attempt in run `stress-2` |
 
 **Test:** `test_merging_hundreds_of_quotes_cleans_each_only_a_few_times`.

@@ -106,9 +106,9 @@ target of 80%**. See [the results](architecture/GUARDRAILS-SPEC.md#first-real-mo
 
 ## Phase 6: Stress and postmortems
 
-- [ ] 6.1 Run 2,000+ documents, including the largest labels available, with a stand-in for the model that returns stored or broken answers
-- [ ] 6.2 Inject rate limits, malformed JSON, timeouts and worker kills
-- [ ] 6.3 Reconcile: accepted + dead-lettered = submitted
+- [x] 6.1 Run 2,000+ documents, including the largest labels available, with a stand-in for the model that returns stored or broken answers
+- [x] 6.2 Inject rate limits, malformed JSON, timeouts and worker kills
+- [x] 6.3 Reconcile: accepted + dead-lettered = submitted
 - [ ] 6.4 A postmortem for each distinct failure class that occurs, with before and after scores
 
 **Exit:** zero unaccounted documents; every postmortem links to a run id.

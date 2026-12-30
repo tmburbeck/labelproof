@@ -49,6 +49,7 @@ uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run oracle=data/
 | [RUN-LOCAL](docs/RUN-LOCAL.md) | How to run it on your own computer for free |
 | [BUGLOG](docs/BUGLOG.md) | Each bug found and its fix |
 | [RESULTS](docs/RESULTS.md) | How well it did on the benchmark, and what went wrong |
+| [Postmortems](docs/postmortems/README.md) | Five failures: what happened, why, and before and after |
 | [LIMITATIONS](docs/LIMITATIONS.md) | What the results can and cannot support |
 | [FUTURE-RESEARCH](docs/FUTURE-RESEARCH.md) | Untested ideas for better quality, with free and paid kept apart |
 

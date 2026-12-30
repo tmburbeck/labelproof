@@ -23,7 +23,7 @@ The reason `parse_failed` existed in the code, but no document could ever reach 
 | | Run `stress-1` | Run `stress-2` |
 |---|---|---|
 | Labels collected | 2,100 | 2,100 |
-| Labels in the run | 2,099 | {TOTAL2} |
+| Labels in the run | 2,099 | 2,100 |
 | The unreadable label | Not mentioned | Dead letter, `parse_failed` |
 
 **Tests:** `test_a_document_without_a_text_is_dead_lettered_and_not_lost`, `test_a_case_whose_pdf_could_not_be_read_is_loaded_without_a_text`.

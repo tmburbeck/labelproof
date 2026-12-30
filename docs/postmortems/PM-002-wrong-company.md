@@ -22,7 +22,7 @@ DailyMed prints the company in a fixed place: the last lines of the title block,
 | | Before | After |
 |---|---|---|
 | Released with a wrong company, 150 benchmark labels, same stored answers | 4 | 0 |
-| Planted wrong company, 2,099 stress labels | {OLD} | {NEW} |
+| Planted wrong company, 2,099 stress labels | 46 of 1,054 caught | 1,053 of 1,053 caught |
 | Title line equals the answer key's company | | 2,097 of 2,097 labels where the block can be read |
 
 ## What the first version got wrong

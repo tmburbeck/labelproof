@@ -92,6 +92,33 @@ The small model read them with the same prompt and rules. The larger model was n
 
 No sign that this model answers strengths from memory. With 0 of 39 clear answers, a rate of up to about 9% cannot be ruled out.
 
+## Stress test: 2,100 real labels, no model (2026-12-30)
+
+**This says nothing about a model's accuracy.** A stand-in answered in the model's place, and failed on purpose for about one label in four. Everything else was real: the PDFs, database, queue, retries, rules
+and dead letters. Four workers ran at once, and one was killed without warning about every 8 seconds.
+
+| Run `stress-2` | Labels |
+|---|---|
+| Released in full | 92 |
+| Released without doses, marked **DOSES MISSING** (the stand-in never gives doses) | 1,538 |
+| Held back for a person | 470 |
+| **Lost, stuck, or ended somewhere unexpected** | **0** |
+
+| Planned failure | Labels | Ended as |
+|---|---|---|
+| Too many requests: once / every time | 95 / 24 | Recovered on retry / dead letter `rate_limited` |
+| Server error: once / every time | 71 / 17 | Recovered / `api_error` |
+| Broken JSON: once / every time | 62 / 42 | Recovered / `schema_invalid` |
+| No answer in time: once / every time | 14 / 9 | Recovered / `api_error` |
+| Answer cut off | 104 | `output_truncated` |
+| Strength ten times too large | 97 | `guardrail_block`, all 97 |
+| Kills its worker every time | 10 | `attempts_exhausted` |
+| PDF unreadable or scrambled (not planned) | 3 | `parse_failed` |
+
+It took 10 minutes, mostly waiting between retries, with 73 random kills and 6,345 stand-in calls. The labels are development side only; the longest has 185,000 characters and 24 had to be split into parts.
+
+**The first run, `stress-1`, failed.** It lost a label before it began and gave up on three healthy ones. Those bugs were fixed before `stress-2`. See the [postmortems](postmortems/README.md).
+
 ## Tokens and cost, recalculated from the call log
 
 | Run | Labels | Calls | Tokens in / out | Paid |

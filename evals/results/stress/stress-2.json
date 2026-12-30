@@ -1,0 +1,97 @@
+{
+ "run": "stress-2",
+ "model": "none: a stand-in answered",
+ "ok": true,
+ "reconciliation": {
+  "total": 2100,
+  "accepted": 92,
+  "accepted_without_doses": 1538,
+  "dead_letter": 470,
+  "in_flight": 0,
+  "cost_usd": 0.0
+ },
+ "never_loaded": [],
+ "by_fault": {
+  "broken_json_always": {
+   "dead_letter: schema_invalid": 42,
+   "labels": 42
+  },
+  "broken_json_once": {
+   "accepted_without_doses": 54,
+   "labels": 62,
+   "accepted": 5,
+   "dead_letter: guardrail_block": 3
+  },
+  "cut_off": {
+   "dead_letter: output_truncated": 104,
+   "labels": 104
+  },
+  "error_500_always": {
+   "dead_letter: api_error": 17,
+   "labels": 17
+  },
+  "error_500_once": {
+   "accepted_without_doses": 63,
+   "labels": 71,
+   "accepted": 4,
+   "dead_letter: guardrail_block": 4
+  },
+  "kills_worker": {
+   "dead_letter: attempts_exhausted": 10,
+   "labels": 10
+  },
+  "none": {
+   "accepted_without_doses": 1330,
+   "labels": 1552,
+   "dead_letter: guardrail_block": 143,
+   "accepted": 79
+  },
+  "rate_limit_always": {
+   "dead_letter: rate_limited": 24,
+   "labels": 24
+  },
+  "rate_limit_once": {
+   "accepted_without_doses": 79,
+   "labels": 95,
+   "dead_letter: guardrail_block": 12,
+   "accepted": 4
+  },
+  "timeout_always": {
+   "dead_letter: api_error": 9,
+   "labels": 9
+  },
+  "timeout_once": {
+   "accepted_without_doses": 12,
+   "labels": 14,
+   "dead_letter: guardrail_block": 2
+  },
+  "unreadable": {
+   "dead_letter: parse_failed": 3,
+   "labels": 3
+  },
+  "wrong_number": {
+   "dead_letter: guardrail_block": 97,
+   "labels": 97
+  }
+ },
+ "unexpected": [],
+ "model_calls": 6345,
+ "faults_sent": {
+  "cut_off": 104,
+  "rate_limit_once": 95,
+  "rate_limit_always": 120,
+  "error_500_once": 71,
+  "timeout_always": 19,
+  "broken_json_always": 84,
+  "broken_json_once": 62,
+  "wrong_number": 294,
+  "error_500_always": 85,
+  "timeout_once": 14,
+  "kills_worker": 50
+ },
+ "workers": 4,
+ "workers_killed_at_random": 73,
+ "stopped_early": false,
+ "seconds_preparing": 12,
+ "seconds_running": 592
+}

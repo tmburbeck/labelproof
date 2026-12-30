@@ -24,7 +24,7 @@ None of the 690 benchmark and development labels is scrambled, so no published r
 | The two scrambled labels | Run `stress-1` | Run `stress-2` |
 |---|---|---|
 | Result | Dead letter, `guardrail_block` | Dead letter, `parse_failed` |
-| Model calls | {CALLS1} | {CALLS2} |
+| Model calls | 3 and 4 | 0 |
 
 **Test:** `test_a_scrambled_text_is_dead_lettered_before_the_model_sees_it`.
 

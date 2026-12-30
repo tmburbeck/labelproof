@@ -115,39 +115,14 @@ target of 80%**. See [the results](architecture/GUARDRAILS-SPEC.md#first-real-mo
 
 ## Phase 7: Final push
 
-- [ ] 7.1 Add the "Using a paid API key" note, below, to each place listed, with measured numbers in place of estimates
-- [ ] 7.2 README shows the final results, the main [limitations](LIMITATIONS.md) beside them, and how to reproduce them
-- [ ] 7.3 Check the full git history for keys and `.env` files, then push
+- [x] 7.1 Add the "Using a paid API key" note to each place listed, with measured numbers in place of estimates
+- [x] 7.2 README shows the final results, the main [limitations](LIMITATIONS.md) beside them, and how to reproduce them
+- [x] 7.3 Check the full git history for keys and `.env` files, then push
 
 **Exit:** a new reader can run the project for free, and knows exactly what a key would add.
 
-### Note to place in 7.1: using a paid API key
-
-**This is information for other people who use the project. The project itself is finished without a key, a payment or a subscription.**
-
-**A key is optional.** Everything runs without one. The verifier, scorer, answer keys and gates do not change.
-
-| With a key | Changes to |
-|---|---|
-| Models | Haiku 5.5 against Opus 5.6 on all 500 labels, instead of two free local models |
-| What the results show | How Claude performs. Local results must stay in the matrix as separate columns, never merged |
-| Speed | Bulk runs through Message Batches: most finish within an hour, 24 hours at most, and the `waiting` job state comes into use |
-| Context | 1M-token window, so labels should not need chunking. Keep Haiku prompts under 100,000 tokens; above that it costs 5 times more per token |
-| Latency row | Needs a separate standard run of about 50 labels, because batches give no latency |
-| Cost | Estimated for 500 labels: $1.70 Haiku, $67 Opus, half in batch. Check current prices first |
-| Data | Label text goes to Anthropic. Fine for public labels; Opus 5.6 requires 30-day retention |
-
-**To switch:** set `ANTHROPIC_API_KEY` in the environment, never in a file that is committed; set the run's `budget_usd` above 0, or the
-spend guard (3.6) refuses to start; set a spend limit in the Claude Console as well; run the 50 dev labels before the 500.
-
-| Place | What to add |
-|---|---|
-| `README.md` | Two lines: optional, and what it adds, linking to the full note |
-| `docs/architecture/SYSTEM.md`, Model request | The full note |
-| `docs/architecture/DECISIONS.md`, 12 and 13 | What the paid run changed, if one was made |
-| `.env.example` | `ANTHROPIC_API_KEY=` left empty, with a comment that it is optional and billed |
-| Model client, where it reads the key | One comment pointing to the note |
-| Results matrix | Label each column free or paid |
+The note is in [SYSTEM](architecture/SYSTEM.md#using-a-paid-api-key-optional), with pointers from the README, DECISIONS 12, `.env.example`, `client.py` and RESULTS.
+**It is information for other people. The project is finished without a key, a payment or a subscription.**
 
 ## Budget: $0
 
@@ -170,7 +145,7 @@ Acer Aspire 16 with **16 GB memory and no NVIDIA card** (assumed, not confirmed)
 - Measured: about 9 minutes per label on average, or 78 hours for 500. The benchmark therefore uses 150 labels fixed in advance, and the 1% gate
   cannot pass. See [LIMITATIONS](LIMITATIONS.md).
 
-For reference, the paid route was estimated at $1.70 (Haiku 5.5) and $67 (Opus 5.6) for 500 labels.
+The paid route was first estimated at $1.70 (Haiku 5.5) and $67 (Opus 5.6) for 500 labels, sending each label whole. Sending only the needed sections made it far smaller.
 
 ## Risks
 

@@ -32,12 +32,22 @@ The benchmark is stored in `benchmark/`, because DailyMed changes daily and a ne
 ```bash
 uv sync
 uv run pytest -q
-uv run python -m labelproof.dailymed index    # list every prescription label
-uv run python -m labelproof.dailymed sample   # choose and download 550; about 5 minutes, needs pdftotext
-uv run python -m labelproof.dailymed build    # write the cases
 uv run python evals/fault_injection.py --cases data/dev/pdf-cases.jsonl --oracle-out data/dev/oracle.jsonl
 uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run oracle=data/dev/oracle.jsonl
 ```
+
+**To make a new sample instead** (about 20 minutes, needs `pdftotext`):
+
+```bash
+uv run python -m labelproof.dailymed index    # list every prescription label
+uv run python -m labelproof.dailymed sample   # choose and download 550
+uv run python -m labelproof.dailymed build    # write the cases
+```
+
+This replaces the stored labels and the lists in `manifests/`, so results after it cannot be compared with the published ones. To undo it, run
+`git checkout manifests` and unpack `benchmark/` again.
+
+**A paid API key is optional.** Everything here runs without one. It would let you test Claude models instead of small local ones: [what it adds and costs](docs/architecture/SYSTEM.md#using-a-paid-api-key-optional).
 
 | Document | Answers |
 |---|---|

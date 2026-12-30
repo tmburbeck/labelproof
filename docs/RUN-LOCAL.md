@@ -20,7 +20,7 @@ cd labelproof
 uv sync
 uv run python -c "import gzip,pathlib as p; p.Path('data/dev').mkdir(parents=True,exist_ok=True); p.Path('data/dev/pdf-cases.jsonl').write_bytes(gzip.open('benchmark/dev.jsonl.gz').read())"
 $env:LABELPROOF_DSN = "postgresql://postgres:PASSWORD@localhost/labelproof"
-uv run python -c "import os,psycopg,pathlib as p; d=os.environ['LABELPROOF_DSN']; psycopg.connect(d.rsplit('/',1)[0]+'/postgres',autocommit=True).execute('CREATE DATABASE labelproof'); psycopg.connect(d,autocommit=True).execute(p.Path('db/schema.sql').read_text())"
+uv run python -c "import os,psycopg,pathlib as p; d=os.environ['LABELPROOF_DSN']; psycopg.connect(d.rsplit('/',1)[0]+'/postgres',autocommit=True).execute('CREATE DATABASE labelproof ENCODING UTF8 TEMPLATE template0'); psycopg.connect(d,autocommit=True).execute(p.Path('db/schema.sql').read_text())"
 uv run python -m labelproof.load --dsn $env:LABELPROOF_DSN --split dev --cases data/dev/pdf-cases.jsonl
 ```
 
@@ -29,7 +29,7 @@ uv run python -m labelproof.load --dsn $env:LABELPROOF_DSN --split dev --cases d
 Start the model in one window and leave it open. The first start downloads 2.7 GB.
 
 ```powershell
-llama-server -hf unsloth/Qwen3.5-4B-GGUF:Q4_K_M -c 32768 -np 1 --reasoning off --cache-ram 0
+llama-server -hf unsloth/Qwen3.5-4B-GGUF:Q4_K_M -c 32768 -np 1 --reasoning off --cache-ram 0 --port 8080
 ```
 
 **Keep `--cache-ram 0`.** Without it, llama.cpp saves up to 8 GB of old prompts on top of the model, which is too much for a 16 GB computer: in
@@ -41,7 +41,7 @@ In a second window, set `LABELPROOF_DSN` again, then:
 uv run labelproof run dev-4b --split dev --limit 5
 ```
 
-Allow about 7 minutes for a typical label and 9 on average. Avoid heavy work on the computer meanwhile: it can halve the speed.
+Allow about 2 minutes for a typical label; a very long one took 52. Your computer may differ. Avoid heavy work on the computer meanwhile: it can halve the speed.
 
 **To stop, press Ctrl+C. To continue, run the same command.** Finished labels are never repeated. After a crash or power cut, the label that was
 being read waits until its lease ends, 35 minutes by default.
@@ -78,5 +78,5 @@ planted errors you found, and any other number you gave may be a real mistake.
 ## Cost
 
 A run with no budget refuses to start if a paid API key is set, and only accepts a model server on the same computer. `--claude MODEL` uses a
-Claude subscription instead, which counts against your plan's limits. If you have turned on paid extra usage for your plan, turn it off first:
+Claude subscription instead, which counts against your plan's limits, or a [paid API key](architecture/SYSTEM.md#using-a-paid-api-key-optional) if one is set. If you have turned on paid extra usage for your plan, turn it off first:
 this program cannot see that setting.

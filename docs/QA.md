@@ -131,11 +131,24 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 | ID | Test | Expect | Status |
 |---|---|---|---|
 | QA-5.0 | Damage every strength the scorer calls correct on three development runs; score with the old and new scorer | The new one accepts no wrong amount that the old one rejects | ✅ 6 of 1,971 newly accepted, all proven by the label |
-| QA-5.1 | Recompute the 150 chosen labels from the rule in LIMITATIONS; score the run; check 10 "errors" by hand | Same 150; all accounted for; error labels right | ⬜ |
-| QA-5.2 | Compare the two runs' configurations | Only model and effort differ; scores compared on the same 50 labels | ⬜ |
-| QA-5.3 | Recalculate the matrix from `model_calls`; check recorded spend | Figures match; spend is $0 | ⬜ |
-| QA-5.4 | Pull request whose stored outputs come from a weakened prompt | CI fails, naming the field that dropped | ⬜ |
-| QA-5.5 | 50 labels with altered strengths | Every answer follows the altered text or is blocked | ⬜ |
+| QA-5.1 | Recompute the 150 chosen labels from the rule in LIMITATIONS; score the run; check 10 "errors" by hand | Same 150; all accounted for; error labels right | ✅ with one note |
+| QA-5.2 | Compare the two runs' configurations | Only the model differs; scores compared on the same 50 labels | ✅ |
+| QA-5.3 | Recalculate the matrix from `model_calls`; check recorded spend | Figures match; spend is $0 | ✅ after a 3% token difference was explained |
+| QA-5.4 | Pull request whose stored outputs come from a weakened prompt | CI fails, naming the field that dropped | ✅ |
+| QA-5.5 | 50 labels with altered strengths | Every answer follows the altered text or is blocked | ✅ with one note |
+
+**Evidence, 2026-12-30**
+- QA-5.1: the rule in LIMITATIONS gives the same 150 ids (fingerprint `b666d5fcd8cc88d9`, tested in `tests/test_benchmark_sample.py`). 63 + 25 + 62 = 150. Ten
+  flagged records read against the label: the 6 scored wrong, 2 only the old scorer calls wrong, and 2 scored as incomplete. 5 are real errors. The other 5 are
+  differences in wording or in how the key records a vial, and one key names a route the label does not print. The score was not changed. Details in [RESULTS](RESULTS.md).
+- QA-5.2: the two stored runs have the same prompt, schema, rules, PDF reader and settings. Only the model file and the code commit differ, and nothing under `src/`
+  changed between those commits. 19 + 8 + 23 = 50. Both larger-model records scored wrong were read against the label: 1 is a real error.
+- QA-5.3: tokens recalculated from `model_calls`. The 50-label figures match exactly. The 150-label figure was 878,938 against 905,810 in the log: a stopped and
+  resumed run repeated the calls for two labels, and the scorer counts the last attempt only. RESULTS gives both. Recorded spend is $0.
+- QA-5.4: `tests/test_regression.py` runs the CI command on weakened answers: one strength per product, no boxed warning, a wrong company, a label left out.
+  Each fails and the first three name the field. Tested with altered answers, not with a real weaker prompt.
+- QA-5.5: 39 of 50 gave the new number and none gave the old one as a strength. The other 11: 6 blocked, 5 released with another strength of the same product, so they do not
+  test memory. One old number came back as a dose, with a quote the label does not print. Rule CIT-01 rejected it and the doses were withheld.
 
 ## Phase 6: Stress
 

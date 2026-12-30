@@ -10,16 +10,19 @@ queue) with the rule that stopped them.
 It is built for work where a wrong value that looks right does real harm, such as `mg` in place of `mcg`. The project also measures how often
 that still happens, by scoring its output against the structured data the FDA labels are published with.
 
-**Status:** The pipeline works from PDF to released record (Phases 0 to 4). The main benchmark comes next. In the latest trial, a free local model read 50 labels nobody had tuned on:
+**Status:** The pipeline works from PDF to released record, and the main benchmark is done. **It missed its targets.** A larger free model was slower and showed no gain in safety on 50 labels. The small free local
+model read 150 test labels chosen in advance:
 
 | Outcome | Labels |
 |---|---|
-| Released in full | 15 (the target is 80%, or 40) |
-| Released without doses, marked **DOSES MISSING** | 13 |
-| Held back for review | 22 |
+| Released in full | 63 (42%; the target is 80%) |
+| Released without doses, marked **DOSES MISSING** | 25 |
+| Held back for review | 62 |
+| **Released with a wrong value** | **6 of the 88 released** (6.8%; the target is under 1%) |
+| Released with something missing | 12 of the 88 released (13.6%; the target is 2%) |
 
-Of the 28 released, the scorer found none wrong and could not settle 3. That scorer was corrected after this trial; the original one called 7
-wrong. [LIMITATIONS](docs/LIMITATIONS.md) explains why. See also [the plan](docs/PLAN.md), or [run it yourself](docs/RUN-LOCAL.md).
+Read by hand, five of the six are real errors, and one matches the label. See [the results](docs/RESULTS.md), [what they can support](docs/LIMITATIONS.md),
+[the plan](docs/PLAN.md), or [run it yourself](docs/RUN-LOCAL.md).
 
 The benchmark is stored in `benchmark/`, because DailyMed changes daily and a new download gives different labels. Unpack it with
 `mkdir -p data/dev data/test && gunzip -c benchmark/dev.jsonl.gz > data/dev/pdf-cases.jsonl && gunzip -c benchmark/test.jsonl.gz > data/test/cases.jsonl`.
@@ -45,6 +48,7 @@ uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run oracle=data/
 | [QA](docs/QA.md) | The test for each plan item, with recorded results |
 | [RUN-LOCAL](docs/RUN-LOCAL.md) | How to run it on your own computer for free |
 | [BUGLOG](docs/BUGLOG.md) | Each bug found and its fix |
+| [RESULTS](docs/RESULTS.md) | How well it did on the benchmark, and what went wrong |
 | [LIMITATIONS](docs/LIMITATIONS.md) | What the results can and cannot support |
 | [FUTURE-RESEARCH](docs/FUTURE-RESEARCH.md) | Untested ideas for better quality, with free and paid kept apart |
 

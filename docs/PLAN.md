@@ -96,11 +96,11 @@ target of 80%**. See [the results](architecture/GUARDRAILS-SPEC.md#first-real-mo
 ## Phase 5: Benchmark
 
 - [x] 5.0 Fix the scorer where it calls a right record wrong, using development labels only; publish the old score beside the new one
-- [ ] 5.1 Small local model with a strict prompt on 150 of the 500 test labels, [chosen in advance](LIMITATIONS.md)
-- [ ] 5.2 Larger local reasoning model on the first 50 of those labels, same prompt and rules, compared on those 50 only; Claude on the same 50
-- [ ] 5.3 Published matrix: accuracy, silent error, latency, tokens, and list-price cost for comparison
-- [ ] 5.4 CI: rescore stored dev outputs on every pull request, with no model calls; fresh runs by hand
-- [ ] 5.5 Memorisation check: alter strengths in 50 labels; the output must follow the altered text
+- [x] 5.1 Small local model with a strict prompt on 150 of the 500 test labels, [chosen in advance](LIMITATIONS.md). Targets missed: [results](RESULTS.md)
+- [x] 5.2 Larger local model (Qwen3.5 9B, reasoning off, as in 5.1) on the first 50 of those labels, same prompt and rules, compared on those 50 only. The planned Claude comparison was dropped on 2026-12-30: free models only. The larger model was slower and showed no gain in safety: [results](RESULTS.md)
+- [x] 5.3 Published matrix: accuracy, silent error, latency, tokens, and list-price cost for comparison: [results](RESULTS.md)
+- [x] 5.4 CI: rescore stored dev outputs on every pull request, with no model calls; fresh runs by hand
+- [x] 5.5 Memorisation check: alter strengths in 50 labels; the output must follow the altered text. No old strength came back: [results](RESULTS.md)
 
 **Exit:** gates evaluated on the test split. A failed gate is published as a failure.
 
@@ -123,11 +123,13 @@ target of 80%**. See [the results](architecture/GUARDRAILS-SPEC.md#first-real-mo
 
 ### Note to place in 7.1: using a paid API key
 
+**This is information for other people who use the project. The project itself is finished without a key, a payment or a subscription.**
+
 **A key is optional.** Everything runs without one. The verifier, scorer, answer keys and gates do not change.
 
 | With a key | Changes to |
 |---|---|
-| Models | Haiku 5.5 against Opus 5.6 on all 500 labels, instead of two local models and a 50-label Claude sample |
+| Models | Haiku 5.5 against Opus 5.6 on all 500 labels, instead of two free local models |
 | What the results show | How Claude performs. Local results must stay in the matrix as separate columns, never merged |
 | Speed | Bulk runs through Message Batches: most finish within an hour, 24 hours at most, and the `waiting` job state comes into use |
 | Context | 1M-token window, so labels should not need chunking. Keep Haiku prompts under 100,000 tokens; above that it costs 5 times more per token |
@@ -149,13 +151,13 @@ spend guard (3.6) refuses to start; set a spend limit in the Claude Console as w
 
 ## Budget: $0
 
-No paid API use. Phases 1, 2 and 4 and the fault injection make no model calls. The rest uses one of these:
+**Free models only, to the end** (confirmed 2026-12-30). Phases 1, 2 and 6 and the fault injection make no model calls. The rest uses:
 
 | Route | Used for | Limits |
 |---|---|---|
-| Open model running locally | The 500-label benchmark and the 2,000-document run | Needs a suitable computer; slower; results describe that model, not Claude |
-| `claude -p` on an existing Claude subscription | Small runs, up to the 50 dev labels | Counts against plan usage, which is meant for ordinary individual use, so no bulk runs. Usage credits must be off, or overflow is billed |
-| Monthly API credits, only if the plan is Max, Ultra or Team | The original Haiku and Opus comparison | Stop when the credit is used |
+| Open model running locally | Every model run, including the 150-label benchmark | Needs a suitable computer; slower; results describe that model, not Claude |
+
+The code can also call a Claude subscription (`claude -p`) or, with a key, the paid API. This project uses neither.
 
 ### Hardware assumption
 

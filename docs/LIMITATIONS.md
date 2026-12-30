@@ -3,14 +3,18 @@
 What the results of this project can and cannot support. Read this before quoting any number from it.
 Limits that depend on a run not yet done are marked *planned*.
 
-## The benchmark is a sample (*planned*)
+## The benchmark is a sample
 
 A free model on an ordinary computer now takes about 2 minutes per label, so 150 labels take about 5 hours and 500 about 17. When the sample was fixed it
 took 9 minutes, and 500 labels would have taken 78 hours. The benchmark scores **150 of the 500 test labels**. The larger model runs on the first 50 of those 150.
 
 **How the 150 are chosen.** Sort the test labels by the SHA-256 of `labelproof-5.1:` followed by the label's `doc_id`, and take the first
 150. This was fixed on 2026-12-28, before any model had run on a test label, so nobody can pick easy ones. The size does not change
-after scoring starts. A label that fails or times out counts as a failure and is not replaced.
+after scoring starts. A label that fails or times out counts as a failure and is not replaced. `evals/benchmark_sample.py` makes the choice.
+
+**If the safety stop triggers.** The pipeline halts a run when more than half of the first 50 labels are held back. On development labels 44% were, so
+this can happen by chance. Decided on 2026-12-29, before any result was seen: the stop will be reported, the settings will not change, and the
+remaining labels will still be run, so that all 150 count.
 
 **What it costs.** The target is to show that fewer than 1% of accepted labels contain a wrong value. The sample cannot show that,
 even if it finds no errors:
@@ -46,8 +50,10 @@ nothing about how accurate a model is on 2,000 documents, or how fast. Model fai
 ## What the checks miss
 
 - **A real quote attached to the wrong fact.** In fault injection, 285 of 390 were caught.
-- **The wrong company.** Nothing checks that the company named is the one responsible for the label. In one test run a record named the
-  manufacturer instead of the repackager, and was released.
+- **The volume behind a liquid's strength.** On the benchmark, a syrup with 2 mg in each 5 mL was released as 2 mg. The quote was genuine and stopped short
+  of the volume. The larger model did the same with a cream: 20 mg per gram was released as 20 mg, although its own quote says "per gram".
+- **The wrong company.** Nothing checks that the company named is the one responsible for the label. On the benchmark, 4 of 88 released records
+  named the wrong one.
 - **One strength left out,** when every product code is there. 0 of 86 were caught. A whole product left out, code included, was caught 62 times of 63.
 - **Correct records are also blocked.** 89 of 500 perfect test records went to a person, mostly because the strength is not in the text
   in a comparable form.
@@ -62,9 +68,12 @@ A new rule blocks that one. The next unseen kind may pass too.
 
 ## How far to trust the evaluation
 
+- **Reasoning was switched off for both models.** The brief asked for a larger reasoning model. On this hardware, long reasoning on 50 labels was expected to take too long (not measured),
+  so the comparison is between a smaller and a larger model, not between quick and careful thinking.
 - The same author wrote the rules and the injected faults, and reviewed the released records by eye. Nobody independent or medically trained has.
 - The test labels are meant to be seen as totals only. On 2026-12-29 the assistant saw why about 40 of them were blocked (bug 57). No rule was changed because of it.
 - One rule, UNIT-03, was adjusted four times with the test totals in view, so for that rule the test split is not untouched.
+- **The model comparison covers only 50 labels.** That is too few to say which model is more accurate.
 - Results describe small, compressed open models on one computer. They say little about larger or paid models.
 - Scoring is lenient on some names and forms. The [scoring rules](architecture/GUARDRAILS-SPEC.md) list each case.
 

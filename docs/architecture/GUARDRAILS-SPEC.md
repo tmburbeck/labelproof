@@ -210,6 +210,11 @@ The upper bound makes sample size matter. With 500 accepted documents and no sil
 0.76%; with one it is 1.1% and the gate fails. Small samples cannot pass, by design. These limits are
 starting positions, to be confirmed after the dev run and **before** the test split is scored.
 
+**On every pull request** CI scores 50 stored development answers again with today's rules and scorer, and compares them with `evals/dev-baseline.json`
+(`score.py --regression`). It fails if any F1, the contraindications recall or the release rates fall by more than 0.01, or if one more released record is
+wrong, unsettled or incomplete. It does not check the targets above, which are known to be missed. No model runs, so a new prompt or model needs
+a fresh run by hand, stored in place of the old one. A change that makes a number worse on purpose must rewrite the baseline in the same pull request, where a reader sees it.
+
 ## 5. Measured results
 
 Fault injection, 2026-12-29, ruleset 1.12.0, on `pdfplumber` text of 600 official DailyMed PDFs. Each fault corrupts one thing in an

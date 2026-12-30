@@ -1,0 +1,811 @@
+{
+  "small": {
+    "model": "Qwen3.5-4B-Q4_K_M.gguf",
+    "ruleset": "1.12.0",
+    "scorer": "2",
+    "documents": 50,
+    "outcomes": {
+      "accepted": 15,
+      "accepted_without_doses": 13,
+      "dead_letter": 22,
+      "no_output": 0
+    },
+    "verification": {
+      "accept_rate": 0.3,
+      "without_doses_rate": 0.26,
+      "silent_wrong_docs": 0,
+      "silent_wrong_rate": 0.0,
+      "silent_wrong_ci95": [
+        0.0,
+        0.12064720365810762
+      ],
+      "unsettled_docs": 3,
+      "wrong_or_unsettled_ci95": [
+        0.0371176920547995,
+        0.2719622536765708
+      ],
+      "strict": {
+        "silent_wrong_docs": 7,
+        "silent_omission_docs": 4,
+        "silent_wrong_ci95": [
+          0.12676334942200781,
+          0.43356025240704604
+        ]
+      },
+      "silent_omission_docs": 3,
+      "silent_omission_rate": 0.10714285714285714,
+      "caught_docs": 21,
+      "false_alarm_docs": 1,
+      "blocking_rules": {
+        "CIT-01": 10,
+        "UNIT-03": 8,
+        "COV-02": 5,
+        "STR-02": 5,
+        "NDC-01": 4,
+        "COV-05": 3,
+        "NUM-02": 3,
+        "ENV-01": 2,
+        "ENV-02": 2,
+        "COV-04": 2,
+        "CIT-02": 2,
+        "STR-04": 1,
+        "STR-01": 1,
+        "CIT-03": 1,
+        "COV-01": 1
+      },
+      "errors_by_outcome": {
+        "missing": {
+          "dead_letter": 20,
+          "accepted_without_doses": 2,
+          "accepted": 1
+        },
+        "spurious_ungrounded": {
+          "dead_letter": 9
+        },
+        "unit_error": {
+          "dead_letter": 1
+        },
+        "value_error": {
+          "dead_letter": 10
+        }
+      }
+    },
+    "fields": {
+      "ingredient_strength": {
+        "precision": 0.7384615384615385,
+        "recall": 0.7164179104477612,
+        "f1": 0.7272727272727273,
+        "f1_ci95": [
+          0.5785123966942148,
+          0.8489208633093526
+        ],
+        "counts": {
+          "correct": 48,
+          "missing": 6,
+          "spurious_grounded": 21,
+          "spurious_ungrounded": 4,
+          "unanswerable": 2,
+          "unit_error": 1,
+          "unsettled": 3,
+          "value_error": 9
+        }
+      },
+      "ndc": {
+        "precision": 0.9193548387096774,
+        "recall": 0.890625,
+        "f1": 0.9047619047619047,
+        "f1_ci95": [
+          0.8091603053435115,
+          0.9841269841269841
+        ],
+        "counts": {
+          "correct": 57,
+          "missing": 7,
+          "spurious_grounded": 9,
+          "spurious_ungrounded": 5,
+          "unanswerable": 8
+        }
+      },
+      "labeler": {
+        "precision": 0.9791666666666666,
+        "recall": 0.94,
+        "f1": 0.9591836734693877,
+        "f1_ci95": [
+          0.8979591836734694,
+          1.0
+        ],
+        "counts": {
+          "correct": 47,
+          "missing": 2,
+          "value_error": 1
+        }
+      },
+      "dosage_form": {
+        "precision": 1.0,
+        "recall": 0.92,
+        "f1": 0.9583333333333334,
+        "f1_ci95": [
+          0.9130434782608696,
+          0.98989898989899
+        ],
+        "counts": {
+          "correct": 46,
+          "missing": 4,
+          "spurious_grounded": 5
+        }
+      },
+      "route": {
+        "precision": 1.0,
+        "recall": 0.9285714285714286,
+        "f1": 0.962962962962963,
+        "f1_ci95": [
+          0.9174311926605504,
+          0.9914529914529915
+        ],
+        "counts": {
+          "correct": 52,
+          "missing": 4,
+          "spurious_grounded": 2,
+          "unanswerable": 2
+        }
+      },
+      "boxed_warning": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f1_ci95": [
+          1.0,
+          1.0
+        ],
+        "counts": {
+          "correct": 9
+        }
+      }
+    },
+    "contraindications_recall": 0.9364737712434562,
+    "latency_ms": {
+      "p50": 117917,
+      "p95": 443149
+    },
+    "tokens": {
+      "input_tokens": 148391,
+      "output_tokens": 29026,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 86255
+    },
+    "cost_usd": null,
+    "failures": [
+      {
+        "doc_id": "0920f780-b504-1fea-e063-6394a90ae5a9",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "COV-05"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "0ce643e9-cf13-4b51-8ffd-8d5636d73e51",
+        "outcome": "dead_letter",
+        "rules": [
+          "COV-05",
+          "UNIT-03"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "unit_error",
+            "gold": "urea 400 mg/g",
+            "predicted": "urea 400 mg"
+          }
+        ]
+      },
+      {
+        "doc_id": "0dcc7017-31c2-4979-ad33-2dc7f7a53d43",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-01",
+          "COV-02",
+          "NDC-01"
+        ],
+        "errors": [
+          {
+            "field": "ndc",
+            "status": "spurious_ungrounded",
+            "gold": null,
+            "predicted": "invalid:66336-0940-XX"
+          }
+        ]
+      },
+      {
+        "doc_id": "124bc214-62f8-40f9-a227-a35e2d1ff2a0",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "UNIT-03"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "189762b1-608a-4240-b1b5-0db3278224bb",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "CIT-01",
+          "NUM-02",
+          "UNIT-02"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "1a8c38aa-362e-6bcc-e063-6294a90a1e05",
+        "outcome": "dead_letter",
+        "rules": [
+          "ENV-01",
+          "ENV-02"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "missing",
+            "gold": "metolazone 5 mg",
+            "predicted": null
+          },
+          {
+            "field": "ingredient_strength",
+            "status": "missing",
+            "gold": "metolazone 10 mg",
+            "predicted": null
+          },
+          {
+            "field": "ingredient_strength",
+            "status": "missing",
+            "gold": "metolazone 2.5 mg",
+            "predicted": null
+          },
+          {
+            "field": "ndc",
+            "status": "missing",
+            "gold": "058657-0740",
+            "predicted": null
+          },
+          {
+            "field": "ndc",
+            "status": "missing",
+            "gold": "058657-0741",
+            "predicted": null
+          },
+          {
+            "field": "ndc",
+            "status": "missing",
+            "gold": "058657-0742",
+            "predicted": null
+          },
+          {
+            "field": "ndc",
+            "status": "missing",
+            "gold": "058657-0940",
+            "predicted": null
+          },
+          {
+            "field": "ndc",
+            "status": "missing",
+            "gold": "058657-0941",
+            "predicted": null
+          },
+          {
+            "field": "ndc",
+            "status": "missing",
+            "gold": "058657-0942",
+            "predicted": null
+          },
+          {
+            "field": "labeler",
+            "status": "missing",
+            "gold": "Method Pharmaceuticals, LLC",
+            "predicted": null
+          },
+          {
+            "field": "dosage_form",
+            "status": "missing",
+            "gold": "TABLET",
+            "predicted": null
+          },
+          {
+            "field": "route",
+            "status": "missing",
+            "gold": "ORAL",
+            "predicted": null
+          }
+        ]
+      },
+      {
+        "doc_id": "1afd7fc5-25c9-4796-b376-081b20de8ab3",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-01",
+          "STR-02",
+          "STR-04",
+          "UNIT-03"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "value_error",
+            "gold": "isoproterenol 1 mg/5mL",
+            "predicted": "isoproterenol hydrochloride 0.2 mg"
+          },
+          {
+            "field": "ingredient_strength",
+            "status": "spurious_ungrounded",
+            "gold": null,
+            "predicted": "sodium chloride 7.0 mg"
+          },
+          {
+            "field": "ingredient_strength",
+            "status": "spurious_ungrounded",
+            "gold": null,
+            "predicted": "sodium citrate, dihydrate 2.07 mg"
+          },
+          {
+            "field": "ingredient_strength",
+            "status": "spurious_ungrounded",
+            "gold": null,
+            "predicted": "citric acid, anhydrous 2.5 mg"
+          }
+        ]
+      },
+      {
+        "doc_id": "218fba79-c773-482d-90aa-7cf678694c36",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "NUM-02"
+        ],
+        "errors": [
+          {
+            "field": "route",
+            "status": "missing",
+            "gold": "OPHTHALMIC",
+            "predicted": null
+          }
+        ]
+      },
+      {
+        "doc_id": "247fb507-b3a1-4005-abb9-d17774fa2996",
+        "outcome": "dead_letter",
+        "rules": [
+          "COV-04"
+        ],
+        "errors": [
+          {
+            "field": "ndc",
+            "status": "missing",
+            "gold": "050090-1244",
+            "predicted": null
+          }
+        ]
+      },
+      {
+        "doc_id": "261006c8-3fd0-491b-b322-42beff6f9880",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-01",
+          "NDC-01",
+          "STR-02"
+        ],
+        "errors": [
+          {
+            "field": "ndc",
+            "status": "spurious_ungrounded",
+            "gold": null,
+            "predicted": "invalid:54868-10-2438-1"
+          },
+          {
+            "field": "ndc",
+            "status": "spurious_ungrounded",
+            "gold": null,
+            "predicted": "invalid:54868-60-2438-0"
+          }
+        ]
+      },
+      {
+        "doc_id": "294cd88d-d9e8-4938-b4be-c3adc4a35de0",
+        "outcome": "accepted",
+        "rules": [],
+        "errors": [
+          {
+            "field": "dosage_form",
+            "status": "missing",
+            "gold": "SYRUP",
+            "predicted": null
+          }
+        ]
+      },
+      {
+        "doc_id": "2c4eba0d-db55-4b54-a2ad-dfef1da9462f",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "NUM-02"
+        ],
+        "errors": [
+          {
+            "field": "route",
+            "status": "missing",
+            "gold": "OPHTHALMIC",
+            "predicted": null
+          }
+        ]
+      },
+      {
+        "doc_id": "4306730b-e894-45ca-b4e9-3fe7f65b7b1d",
+        "outcome": "dead_letter",
+        "rules": [
+          "STR-02",
+          "UNIT-03"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "value_error",
+            "gold": "cefadroxil 250 mg/5mL",
+            "predicted": "cefadroxil 125 mg"
+          },
+          {
+            "field": "ingredient_strength",
+            "status": "value_error",
+            "gold": "cefadroxil 500 mg/5mL",
+            "predicted": "cefadroxil 250 mg"
+          }
+        ]
+      },
+      {
+        "doc_id": "495aabae-3597-49dc-a5af-e328bcd937b7",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "CIT-01",
+          "UNIT-03"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "4b99169a-3401-4a15-ad8b-319b46d2b98e",
+        "outcome": "dead_letter",
+        "rules": [
+          "COV-04"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "53df951b-2eee-44b1-bae2-df7ed85bc0ed",
+        "outcome": "dead_letter",
+        "rules": [
+          "STR-01",
+          "UNIT-03"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "value_error",
+            "gold": "ceftriaxone 10 g/100mL",
+            "predicted": "ceftriaxone 10 g"
+          }
+        ]
+      },
+      {
+        "doc_id": "5e1695e0-1310-4cd8-a5da-ad1a7dcd1792",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "CIT-01",
+          "UNIT-03"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "62af73fb-c9b7-4034-9794-dbb50420e62b",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-03",
+          "NDC-01",
+          "STR-02"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "missing",
+            "gold": "alendronate sodium 70 mg",
+            "predicted": null
+          },
+          {
+            "field": "ndc",
+            "status": "spurious_ungrounded",
+            "gold": null,
+            "predicted": "invalid:68258-16262-601-3014-144"
+          }
+        ]
+      },
+      {
+        "doc_id": "710a2c8c-3620-4f6f-b8fc-fb19ab9e9f22",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-01",
+          "UNIT-03"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "value_error",
+            "gold": "edetate calcium disodium 200 mg/mL",
+            "predicted": "edetate calcium disodium 1,000 mg"
+          }
+        ]
+      },
+      {
+        "doc_id": "7744bafb-755e-29a2-e053-2991aa0a86a9",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-01",
+          "NUM-02"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "value_error",
+            "gold": "gallium ga-68 gozetotide None",
+            "predicted": "gallium ga-68 gozetotide 18.5 mEq/ mL"
+          }
+        ]
+      },
+      {
+        "doc_id": "7da3506f-2799-434c-e053-2a91aa0adabb",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-01",
+          "COV-02",
+          "UNIT-03"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "value_error",
+            "gold": "activated charcoal 208 mg/mL",
+            "predicted": "activated charcoal 208 mg"
+          }
+        ]
+      },
+      {
+        "doc_id": "810c8752-a7cb-0bce-777d-8539429773c2",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-01",
+          "COV-01",
+          "STR-02"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "value_error",
+            "gold": "human immunoglobulin g 50 mg/mL",
+            "predicted": "human normal immunoglobulin G 50 mg"
+          },
+          {
+            "field": "dosage_form",
+            "status": "missing",
+            "gold": "SOLUTION",
+            "predicted": null
+          }
+        ]
+      },
+      {
+        "doc_id": "81589178-10c9-4806-91eb-54e638d35b8d",
+        "outcome": "dead_letter",
+        "rules": [
+          "COV-05",
+          "UNIT-03"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "value_error",
+            "gold": "alendronate sodium 70 mg/75mL",
+            "predicted": "alendronate sodium 70 mg"
+          }
+        ]
+      },
+      {
+        "doc_id": "8351aa37-552d-471d-b293-c564dcb6ec29",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "CIT-01",
+          "UNIT-03"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "83608c13-509d-448b-8559-5f5e8a9a0d75",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-02"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "83db29d7-5d85-49d6-8cb6-740473365cf8",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-01",
+          "CIT-02",
+          "COV-02",
+          "COV-05"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "88246a0e-befe-4dc6-81e1-4b7adc266db2",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "CIT-01"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "9bad56f2-6070-44fc-a39d-bb00280057f0",
+        "outcome": "accepted",
+        "rules": [],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "unsettled",
+            "gold": "fluocinonide 0.05 mg/g",
+            "predicted": "fluocinonide 0.5 mg/ g"
+          }
+        ]
+      },
+      {
+        "doc_id": "9c798561-a746-4176-80b3-94e5f1210271",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "UNIT-03"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "a7801c70-995d-46a2-91ee-141ef427c6b5",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-01",
+          "COV-02",
+          "UNIT-03"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "aaadccea-4842-493b-a0bd-0ee7645fc250",
+        "outcome": "dead_letter",
+        "rules": [
+          "ENV-01",
+          "ENV-02"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "missing",
+            "gold": "sitagliptin 50 mg",
+            "predicted": null
+          },
+          {
+            "field": "ingredient_strength",
+            "status": "missing",
+            "gold": "sitagliptin 100 mg",
+            "predicted": null
+          },
+          {
+            "field": "labeler",
+            "status": "missing",
+            "gold": "Physicians Total Care, Inc.",
+            "predicted": null
+          },
+          {
+            "field": "dosage_form",
+            "status": "missing",
+            "gold": "TABLET, FILM COATED",
+            "predicted": null
+          },
+          {
+            "field": "route",
+            "status": "missing",
+            "gold": "ORAL",
+            "predicted": null
+          }
+        ]
+      },
+      {
+        "doc_id": "c1c28375-9b03-4590-9d39-ab28403da93d",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "NUM-02"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "unsettled",
+            "gold": "acetic acid 20.65 mg/mL",
+            "predicted": "acetic acid 2 %"
+          }
+        ]
+      },
+      {
+        "doc_id": "c8b9ab88-1a26-46c3-80ec-4eaa45202021",
+        "outcome": "accepted",
+        "rules": [],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "unsettled",
+            "gold": "risedronate sodium anhydrous 30.1 mg",
+            "predicted": "risedronate sodium 35 mg"
+          }
+        ]
+      },
+      {
+        "doc_id": "caaa9ab5-e3f4-489d-9f4c-0ecbee6fca83",
+        "outcome": "dead_letter",
+        "rules": [
+          "NUM-02"
+        ],
+        "errors": [
+          {
+            "field": "ingredient_strength",
+            "status": "spurious_ungrounded",
+            "gold": null,
+            "predicted": "2-deoxy-2-[18F]fluoro-D-glucose 0.740 mEq/ mL"
+          }
+        ]
+      },
+      {
+        "doc_id": "e1e1c8de-5658-4f94-bf20-f42b59b993c5",
+        "outcome": "dead_letter",
+        "rules": [
+          "NDC-01",
+          "NUM-02"
+        ],
+        "errors": [
+          {
+            "field": "ndc",
+            "status": "spurious_ungrounded",
+            "gold": null,
+            "predicted": "invalid:0542"
+          }
+        ]
+      },
+      {
+        "doc_id": "e88f360e-33ad-4cd6-b2de-5ef885857c5d",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "CIT-01"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "eee07a52-1102-4d48-9782-26061db175ad",
+        "outcome": "accepted_without_doses",
+        "rules": [
+          "COV-05"
+        ],
+        "errors": []
+      },
+      {
+        "doc_id": "f3552b6e-5ae7-4993-aa1a-e399c4a7080a",
+        "outcome": "dead_letter",
+        "rules": [
+          "CIT-01",
+          "COV-02"
+        ],
+        "errors": [
+          {
+            "field": "labeler",
+            "status": "value_error",
+            "gold": "MDD US Operations, LLC, a subsidiary of Supernus Pharmaceuticals, Inc",
+            "predicted": "ONAPGO"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -134,13 +134,15 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 | QA-5.1 | Recompute the 150 chosen labels from the rule in LIMITATIONS; score the run; check 10 "errors" by hand | Same 150; all accounted for; error labels right | ✅ with one note |
 | QA-5.2 | Compare the two runs' configurations | Only model and effort differ; scores compared on the same 50 labels | ⬜ |
 | QA-5.3 | Recalculate the matrix from `model_calls`; check recorded spend | Figures match; spend is $0 | ⬜ |
-| QA-5.4 | Pull request whose stored outputs come from a weakened prompt | CI fails, naming the field that dropped | ⬜ |
+| QA-5.4 | Pull request whose stored outputs come from a weakened prompt | CI fails, naming the field that dropped | ✅ |
 | QA-5.5 | 50 labels with altered strengths | Every answer follows the altered text or is blocked | ⬜ |
 
 **Evidence, 2026-12-30**
 - QA-5.1: the rule in LIMITATIONS gives the same 150 ids (fingerprint `b666d5fcd8cc88d9`, tested in `tests/test_benchmark_sample.py`). 63 + 25 + 62 = 150. Ten
   flagged records read against the label: the 6 scored wrong, 2 only the old scorer calls wrong, and 2 scored as incomplete. 5 are real errors. The other 5 are
   differences in wording or in how the key records a vial, and one key names a route the label does not print. The score was not changed. Details in [RESULTS](RESULTS.md).
+- QA-5.4: `tests/test_regression.py` runs the CI command on weakened answers: one strength per product, no boxed warning, a wrong company, a label left out.
+  Each fails and the first three name the field. Tested with altered answers, not with a real weaker prompt.
 
 ## Phase 6: Stress
 

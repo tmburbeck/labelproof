@@ -17,3 +17,8 @@ jobs:
       # Schema tests skip without a PostgreSQL server. In CI a skip must fail.
       - run: ls /usr/lib/postgresql/*/bin/initdb
       - run: uv run pytest -q
+      # Stored model answers, today's rules and scorer: fails if anything got worse. No model runs.
+      - run: >-
+          uv run python evals/score.py --regression --baseline evals/dev-baseline.json
+          --cases evals/results/parser_effect/cases-fresh-2.jsonl.gz
+          --run small=evals/results/parser_effect/run-fresh2-v7.jsonl.gz

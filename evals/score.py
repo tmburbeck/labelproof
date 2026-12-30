@@ -2,7 +2,10 @@
 
     uv run python evals/score.py --cases data/dev/cases.jsonl --run oracle=data/dev/oracle.jsonl
 
-Exit codes: 0 gates passed (or not requested), 1 a gate failed, 2 bad input.
+--gate enforces the targets in gates.json. --regression fails only on results worse than --baseline; CI uses it on stored development
+outputs, with no model calls. When a change makes results worse on purpose, rewrite evals/dev-baseline.json with --out in the same pull request.
+
+Exit codes: 0 checks passed (or not requested), 1 a check failed, 2 bad input.
 
 A run is JSONL, one object per document:
     {"doc_id", "model", "extraction", "stop_reason", "usage": {...}, "latency_ms"}
@@ -13,6 +16,7 @@ it is never dropped from the denominator.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import sys
 from pathlib import Path
@@ -23,7 +27,7 @@ HERE = Path(__file__).parent
 
 
 def read_jsonl(path: Path) -> list[dict]:
-    with path.open(encoding="utf-8") as f:
+    with (gzip.open(path, "rt", encoding="utf-8") if path.suffix == ".gz" else path.open(encoding="utf-8")) as f:
         return [json.loads(line) for line in f if line.strip()]
 
 
@@ -54,10 +58,35 @@ def check_gates(result: dict, gates: dict, baseline: dict | None) -> list[str]:
         if f1 is None or f1 < floor:
             fails.append(f"{name} F1 {'n/a' if f1 is None else f'{f1:.3f}'} (minimum {floor})")
     if baseline:
-        for name in FIELDS:
-            now, was = result["fields"][name]["f1"], baseline["fields"][name]["f1"]
-            if now is not None and was is not None and was - now > gates["max_f1_drop_vs_baseline"]:
-                fails.append(f"{name} F1 fell from {was:.3f} to {now:.3f} against the baseline")
+        fails += _f1_drops(result, gates, baseline)
+    return fails
+
+
+def _f1_drops(result: dict, gates: dict, baseline: dict) -> list[str]:
+    fails = []
+    for name in FIELDS:
+        now, was = result["fields"][name]["f1"], baseline["fields"][name]["f1"]
+        if was is not None and (now is None or was - now > gates["max_f1_drop_vs_baseline"]):
+            fails.append(f"{name} F1 fell from {was:.3f} to {'n/a' if now is None else f'{now:.3f}'} against the baseline")
+    return fails
+
+
+def check_regression(result: dict, gates: dict, baseline: dict) -> list[str]:
+    """Worse than the baseline in any way that matters. The absolute targets are not checked: they are known to be missed."""
+    now, was, fails = result["verification"], baseline["verification"], _f1_drops(result, gates, baseline)
+    if result["documents"] != baseline["documents"]:
+        fails.append(f"{result['documents']} labels scored, the baseline has {baseline['documents']}")
+    for key, what in (("silent_wrong_docs", "released records scored wrong"), ("unsettled_docs", "released records unsettled"),
+                      ("silent_omission_docs", "released records with something missing")):
+        if now[key] > was[key]:
+            fails.append(f"{what} rose from {was[key]} to {now[key]}")
+    for key, what in (("accept_rate", "accept rate"), ("without_doses_rate", "released in full or without doses")):
+        a, b = (sum(v[k] or 0 for k in {"accept_rate", key}) for v in (now, was))
+        if b - a > gates["max_f1_drop_vs_baseline"]:
+            fails.append(f"{what} fell from {b:.1%} to {a:.1%}")
+    a, b = result["contraindications_recall"], baseline["contraindications_recall"]
+    if b is not None and (a is None or b - a > gates["max_f1_drop_vs_baseline"]):
+        fails.append(f"contraindications recall fell from {b:.1%} to {_pct(a)}")
     return fails
 
 
@@ -94,10 +123,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run", action="append", required=True, metavar="NAME=PATH", help="repeat to compare runs")
     ap.add_argument("--out", type=Path, help="write full JSON results here")
     ap.add_argument("--gate", action="store_true", help="enforce evals/gates.json")
-    ap.add_argument("--baseline", type=Path, help="earlier --out file; needs --gate and a run of the same name")
+    ap.add_argument("--regression", action="store_true", help="fail only on results worse than --baseline")
+    ap.add_argument("--baseline", type=Path, help="earlier --out file; needs --gate or --regression, and a run of the same name")
     args = ap.parse_args(argv)
-    if args.baseline and not args.gate:
-        ap.error("--baseline needs --gate")
+    if args.gate and args.regression:
+        ap.error("choose --gate or --regression")
+    if args.baseline and not (args.gate or args.regression):
+        ap.error("--baseline needs --gate or --regression")
+    if args.regression and not args.baseline:
+        ap.error("--regression needs --baseline")
 
     try:
         cases = read_jsonl(args.cases)
@@ -124,13 +158,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(results, indent=2, default=str) + "\n", encoding="utf-8")
-    if not args.gate:
+    if not (args.gate or args.regression):
         return 0
     gates, failed = json.loads((HERE / "gates.json").read_text(encoding="utf-8")), False
     for name, r in results.items():
-        fails = check_gates(r, gates, baseline.get(name))
+        fails = check_regression(r, gates, baseline[name]) if args.regression else check_gates(r, gates, baseline.get(name))
         failed |= bool(fails)
-        print(f"\ngate {name}: {'FAIL' if fails else 'pass'}")
+        print(f"\n{'regression' if args.regression else 'gate'} {name}: {'FAIL' if fails else 'pass'}")
         for f in fails:
             print(f"  - {f}")
     return 1 if failed else 0

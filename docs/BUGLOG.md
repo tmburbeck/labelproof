@@ -153,6 +153,8 @@ the quote also lists 100, and a "cut" quote that exists elsewhere across a line 
 | 64 | The first version of the company rule took a disclaimer line, and half of a name that runs over two lines, for the company | False alarm | Checking the title line on other labels |
 | 65 | Two injected faults were not errors: "Akorn, Inc." for "Akorn", and "250 mg" for "250 mg per vial". A strength printed as a fraction crashed the injection | Benchmark | Injecting faults into 2,099 labels |
 | 66 | The stress test restarted a worker forever when the rules had changed under the run | Test tool | First trial of the stress test |
+| 67 | The run guide created the database without naming its text encoding, so loading labels failed where PostgreSQL does not default to UTF-8 | **Setup fails** | Following the guide from a fresh copy |
+| 68 | The guide relied on llama.cpp's default port, which has changed from 8080 to 9931. The program then said only "Connection refused" | **Setup fails** | Same |
 
 **25.** `claim_jobs` now takes the run. Test: `test_workers_take_jobs_only_from_their_own_run`. **26.** The client breaks up `<|` before sending. Test:
 `test_label_text_cannot_close_its_delimiter_or_send_control_tokens`. **27.** Test: `test_a_cut_off_repeat_of_a_sentence_is_dropped`.
@@ -187,6 +189,7 @@ Test: `test_a_value_with_a_thousands_comma_is_read`.
 **63.** Each quote is cleaned once. Test: `test_merging_hundreds_of_quotes_cleans_each_only_a_few_times`. **64.** Notes under the company are skipped and a long name is joined.
 Tests: `test_the_company_must_be_the_one_in_the_title` and `test_a_company_name_over_two_lines_is_read_whole`. **65.** Names are compared by their words, amounts per container are
 left alone, and numbers are read the way the rules read them. **66.** A worker that refuses to continue is not replaced.
+**67.** The guide now asks for UTF-8. **68.** The guide names the port, and the program says which address it tried and what to start. Test: `test_a_missing_server_is_named_with_what_to_do`.
 Bugs 42 to 44 were in the rules all along. Earlier runs accepted too few labels to show them.
 
 ## Open

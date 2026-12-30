@@ -39,6 +39,8 @@ uv run python evals/fault_injection.py --cases data/dev/pdf-cases.jsonl --oracle
 uv run python evals/score.py --cases data/dev/pdf-cases.jsonl --run oracle=data/dev/oracle.jsonl
 ```
 
+**A paid API key is optional.** Everything above runs without one. It would let you test Claude models instead of small local ones: [what it adds and costs](docs/architecture/SYSTEM.md#using-a-paid-api-key-optional).
+
 | Document | Answers |
 |---|---|
 | [PROBLEM-AND-PURPOSE](docs/PROBLEM-AND-PURPOSE.md) | What problem this tackles, and what the project is for |

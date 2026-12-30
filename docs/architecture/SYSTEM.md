@@ -54,7 +54,7 @@ Defined in `src/labelproof/models.py`; the same class generates the model's outp
 
 ### Model request
 
-The API settings below apply only if credits become available. Local backends need the same schema enforcement and stop-reason reporting.
+The API settings below apply only to a direct API client, which is not built. Local backends need the same schema enforcement and stop-reason reporting.
 
 | Setting | Value | Reason |
 |---|---|---|
@@ -66,6 +66,33 @@ The API settings below apply only if credits become available. Local backends ne
 
 Label text is untrusted input. It goes in the user message between delimiters, the model gets no tools, and any
 instruction hidden in a label can only change output that then has to pass verification.
+
+### Using a paid API key (optional)
+
+**Everything in this project runs without a key, and nobody has run it with one.** This is information for other users.
+
+| With a key | Changes to |
+|---|---|
+| Models | For example Haiku 5.5 against Opus 5.6, instead of two free local models |
+| What the results show | How Claude performs. Keep these results in separate columns, never merged with the local ones |
+| Speed | Labels no longer wait for one computer. Start more workers to read several at once |
+| Cost, 500 labels | About **$0.45 with Haiku 5.5 or $18 with Opus 5.6**, plus thinking |
+| Data | Label text goes to Anthropic. Fine for public labels. Opus 5.6 requires 30-day retention |
+
+**Where the cost comes from:** the 150-label benchmark used 905,810 tokens in and 82,848 out, scaled to 500 labels, at prices checked on 2026-12-30 ($0.10 / $0.50 per million for Haiku up to 100,000 tokens per prompt,
+$4 / $20 for Opus). It is a rough guide: Claude counts tokens differently, Opus always thinks, and thinking is billed as output. Check current prices first.
+
+**What does not change:** the rules, scorer, answer keys and targets.
+
+**To use one:**
+1. Install [Claude Code](https://code.claude.com/docs). The program calls it as `claude -p`, which uses `ANTHROPIC_API_KEY` when it is set.
+2. Copy `.env.example` to `.env`, put the key there, and never commit that file. Set a spend limit in the Claude Console too.
+3. Give the run a budget. Without one it refuses to start: `uv run --env-file .env labelproof run NAME --claude MODEL --budget 2 --limit 50`.
+4. Run the 50 development labels before any test label.
+
+The budget is checked before each request, so a run can go over it by the requests already under way.
+
+**Not built:** a direct API client and Message Batches, which cost half and take up to 24 hours. Batches would also put the unused `waiting` job state to work.
 
 ### Chunking
 

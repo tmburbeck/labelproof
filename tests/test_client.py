@@ -55,6 +55,11 @@ def test_only_a_server_on_this_computer_is_allowed():
         LlamaServer("https://api.example.com")
 
 
+def test_a_missing_server_is_named_with_what_to_do():
+    with pytest.raises(OSError, match=r"no model server answers at http://127\.0\.0\.1:9\. Start llama-server with --port 9"):
+        LlamaServer("http://127.0.0.1:9")
+
+
 @pytest.mark.parametrize("name", ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY"])
 def test_a_zero_budget_refuses_a_paid_key_without_printing_it(name):
     with pytest.raises(SpendRefused, match=name) as e:

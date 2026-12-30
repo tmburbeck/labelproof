@@ -18,6 +18,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+# A key is optional and billed. What it changes: docs/architecture/SYSTEM.md, "Using a paid API key".
 PAID_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CLAUDE_CODE_USE_BEDROCK",
              "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
 LOCAL = {"127.0.0.1", "localhost", "::1"}
@@ -68,7 +69,13 @@ class LlamaServer:
             raise SpendRefused(f"{url} is not on this computer; only a local model server is free and private")
         self.url, self.max_output, self.timeout = url.rstrip("/"), max_output, timeout
         self._open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
-        props = self._request("/props")
+        try:
+            props = self._request("/props")
+        except urllib.error.HTTPError:  # it answers, for instance while the model is still loading
+            raise
+        except urllib.error.URLError as e:
+            raise ConnectionError(f"no model server answers at {self.url}. Start llama-server with --port {urlsplit(url).port or 80}, "
+                                  f"or give its address with --server ({e.reason})") from e
         self.context = int(props["default_generation_settings"]["n_ctx"])
         self.model = os.path.basename((props.get("model_alias") or props["model_path"]).replace("\\", "/"))  # never a full path
 

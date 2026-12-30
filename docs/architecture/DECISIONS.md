@@ -173,13 +173,13 @@ The benchmark is a 150-label sample, so it [cannot pass the 1% gate](../LIMITATI
 a cheap model safe enough? The verifier and scorer do not care which model wrote the output. The small one is Qwen3.5 4B, the best of three
 tried on 10 development labels ([results](../FUTURE-RESEARCH.md)).
 
-**Alternatives.** Haiku 5.5 against Opus 5.6, the first choice, at about $69 in total for 500 labels; free hosted tiers, which have rate limits and terms that change.
+**Alternatives.** Haiku 5.5 against Opus 5.6, the first choice, first estimated at about $69 in total for 500 labels, now about $18; free hosted tiers, which have rate limits and terms that change.
 
 **Trade-off.** Results say nothing about Claude or any other paid model. A 50-label Claude sample was planned and dropped on 2026-12-30, to keep
 the project free from start to finish. Local models are
 slower and probably less accurate, so expect a lower accept rate. That does make the guardrails work harder, which suits this project.
 
-**Revisit when** API credits become available. Only the model client changes.
+**Revisit when** API credits become available. Only the model client changes. No paid run was made; [what a key would add](SYSTEM.md#using-a-paid-api-key-optional).
 
 ## 13. Bulk runs are local and resumable
 

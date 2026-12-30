@@ -157,7 +157,7 @@ The 150-label row is 3% higher than the table at the top (878,938 in). The run w
 **The higher figure is what the run really used.**
 
 For comparison only, the same token counts at list price (checked 2026-12-28) would cost about $0.13 for 150 labels with Haiku 5.5 and $5.28 with Opus 5.6.
-No paid model was run. Paid models count tokens differently, so these are rough.
+No paid model was run: every column in this document is a free local model. [What a paid key would add](architecture/SYSTEM.md#using-a-paid-api-key-optional). Paid models count tokens differently, so these are rough.
 
 Times come from one shared computer without a graphics card, with other light work running at times.
 

@@ -24,6 +24,7 @@ DailyMed prints the company in a fixed place: the last lines of the title block,
 | Released with a wrong company, 150 benchmark labels, same stored answers | 4 | 0 |
 | Planted wrong company, 2,099 stress labels | 46 of 1,054 caught | 1,053 of 1,053 caught |
 | Title line equals the answer key's company | | 2,097 of 2,097 labels where the block can be read |
+| Model named the wrong company in a released record, 40 unseen labels (run `fresh3-v7`) | 2 of 17 | 0, both corrected by FIX-05 |
 
 ## What the first version got wrong
 Both were found by checking it against other labels before use:

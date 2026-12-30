@@ -157,13 +157,14 @@ One test per item in [PLAN.md](PLAN.md): QA-1.4 tests item 1.4. An item is done 
 | QA-6.1 | 2,000+ documents, stand-in model | Finishes; the report says no real model was used | ✅ |
 | QA-6.2 | Inject 5% each of 429, 500, broken JSON and truncation; kill a worker | Each reaches its expected reason | ✅ |
 | QA-6.3 | `SELECT * FROM pipeline.run_reconciliation` | `total = accepted + dead_letter`, `in_flight = 0` | ✅ |
-| QA-6.4 | Check each postmortem | Links to a run id; cause reproduced by a test; before and after on the same documents | ⬜ |
+| QA-6.4 | Check each postmortem | Links to a run id; cause reproduced by a test; before and after on the same documents | ✅ |
 
 **Evidence, 2026-12-30.** Reports: `evals/results/stress/`.
 - QA-6.1: run `stress-2`, 2,100 labels including the 100 largest of those found. Its model is recorded as "stand-in (no model)" and the report says "none: a stand-in answered".
 - QA-6.2: 4.2% to 5.7% of the labels for each kind, both once and every time, plus timeouts and wrong numbers. 73 workers killed at random and 10 labels that kill theirs every time. Each ended as planned.
 - QA-6.3: `run_reconciliation` gives total 2,100 = 92 + 1,538 + 470, in flight 0, cost $0. All 2,100 collected labels are in the run. In run `stress-1` this check passed while a label
   was missing, so the report now also compares the run with the list of labels it was given.
+- QA-6.4: five postmortems in `docs/postmortems/`, each with run ids, a test that reproduces the cause, and before and after on the same documents. `test_postmortems_are_complete` checks the run ids, the sections and that every named test exists.
 
 ## Phase 7: Final push
 

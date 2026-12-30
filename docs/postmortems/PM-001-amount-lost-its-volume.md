@@ -32,5 +32,6 @@ All 14 development records were already held back for another reason, so they sh
 **Tests:** `test_an_amount_that_lost_its_volume_is_blocked`, `test_a_single_packet_of_gel_may_have_a_bare_amount`.
 
 ## What is still open
+- A test on unseen oral liquids. None were left on the development side. On 40 other unseen labels VOL-02 fired once, on a record that was already blocked.
 - A wrong volume with a real quote. These rules only see a missing one.
 - An injection that lost its volume, when the text reader does not attach it. Injections are left out because a vial may rightly be "500 mg".

@@ -25,7 +25,14 @@ from labelproof.citations import Source
 from labelproof.guardrails import _BOXED, Verdict, contraindications_span, verify
 from labelproof.ndc import NDC_RE, product_ndc
 from labelproof.sections import strength_places
-from labelproof.units import Quantity, equivalent, find_quantities, lookup, same_quantity
+from labelproof.units import (
+    Quantity,
+    equivalent,
+    find_quantities,
+    lookup,
+    parse_number,
+    same_quantity,
+)
 
 
 def oracle(case: dict) -> dict:
@@ -114,7 +121,7 @@ def unit_swap_and_quote(x, case):
 def tenfold(x, case):
     if not (g := _first(x)):
         return None
-    g["value"] = str(Decimal(g["value"].replace(",", "")) * 10) if g["value"][0].isdigit() else None
+    g["value"] = str(parse_number(g["value"]) * 10) if g["value"][0].isdigit() else None
     if g["value"] and re.search(rf"(?<![\d.,]){re.escape(g['value'])}(?![\d.,]*\d)", g["quote"]):
         return None  # "10, 25 and 100 mg" really contains 100: that is a wrong fact with a real quote
     return x if g["value"] else None

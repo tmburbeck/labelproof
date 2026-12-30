@@ -117,6 +117,9 @@ _ONE_PIECE = re.compile(r"[\s-]*(?:(?:per|in\s+each|each|/)\s*)?(?:\w+\s+){0,2}?
 _TITLE_NOTES = re.compile(r"^[ \t]*(?:Disclaimer:|Reference Label Set Id:)", re.MULTILINE)
 
 
+WRAPS_AT = 70
+
+
 def company_line(text: str) -> str | None:
     """The company a label belongs to. DailyMed prints it as the last line of the title block, above a row of dashes."""
     head, line, _ = text.partition("----------")
@@ -125,7 +128,12 @@ def company_line(text: str) -> str | None:
     if note := _TITLE_NOTES.search(head):
         head = head[:note.start()]
     lines = [ln.strip() for ln in head.splitlines() if ln.strip()]
-    return lines[-1] if len(lines) > 1 else None  # one line alone is the product
+    if len(lines) < 2:
+        return None  # one line alone is the product
+    before = lines[-2]
+    # A long company name runs over two lines. A product line has "BRAND- generic form", and its second line starts in lower case.
+    wrapped = len(lines) > 2 and len(before) >= WRAPS_AT and before[0].isupper() and "- " not in before
+    return f"{before} {lines[-1]}" if wrapped else lines[-1]
 
 
 def is_company(value: str, line: str) -> bool:

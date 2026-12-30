@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from labelproof.guardrails import Severity, Verdict, uncovered, verify
+from labelproof.guardrails import Severity, Verdict, company_line, uncovered, verify
 
 
 def rules(x, text, severity=Severity.BLOCK, **kw):
@@ -380,3 +380,10 @@ def test_the_company_must_be_the_one_in_the_title(note, good, text):
         assert ("LAB-01" not in rules(good, page)) == ok, value
     good["labeler"] = {"value": "Acme Labs", "quote": "Acme Labs"}
     assert "LAB-01" not in rules(good, text)  # no title block: nothing to compare with
+
+
+def test_a_company_name_over_two_lines_is_read_whole():
+    name = "The University of Utah DBA Cyclotron Radiochemistry Lab / Huntsman Cancer Institute"
+    assert company_line("FLUDEOXYGLUCOSE- fludeoxyglucose injection\n" + name.replace("Cancer ", "Cancer\n") + "\n----------\n") == name
+    long_product = "ACMEDIG- digoxin and a very long list of other ingredients that goes on, and on,\nsolution\nAcme Labs\n----------\n"
+    assert company_line(long_product) == "Acme Labs"

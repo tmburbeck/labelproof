@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 380" width="800" height="380" role="img" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title>The checks stop most planted errors, but not all</title>
+<rect width="800" height="380" rx="8" fill="#191919"/>
+<text x="24.0" y="34.0" fill="#efefef" font-size="18" text-anchor="start" font-weight="600">The checks stop most planted errors, but not all</text>
+<text x="24.0" y="57.0" fill="#9c9c9c" font-size="14" text-anchor="start" font-weight="400">Share of deliberate errors caught, planted in correct records for 2,099 labels</text>
+<rect x="24.0" y="77" width="12" height="12" rx="3" fill="#6b6b6b"/>
+<text x="42.0" y="88.0" fill="#9c9c9c" font-size="13" text-anchor="start" font-weight="400">Rules before the benchmark</text>
+<rect x="251.2" y="77" width="12" height="12" rx="3" fill="#338ced"/>
+<text x="269.2" y="88.0" fill="#9c9c9c" font-size="13" text-anchor="start" font-weight="400">Rules now</text>
+<text x="24.0" y="127.0" fill="#efefef" font-size="14" text-anchor="start" font-weight="600">12 other kinds</text>
+<text x="24.0" y="145.0" fill="#9c9c9c" font-size="12" text-anchor="start" font-weight="400">such as mg instead of mcg</text>
+<path d="M250.0 112H706.0q4 0 4 4V124q0 4 -4 4H250.0Z" fill="#6b6b6b"/>
+<text x="718.0" y="125.0" fill="#9c9c9c" font-size="12" text-anchor="start" font-weight="400">100%</text>
+<path d="M250.0 130H706.0q4 0 4 4V142q0 4 -4 4H250.0Z" fill="#338ced"/>
+<text x="718.0" y="143.0" fill="#efefef" font-size="12" text-anchor="start" font-weight="600">100%</text>
+<text x="24.0" y="187.0" fill="#efefef" font-size="14" text-anchor="start" font-weight="600">A whole product left out</text>
+<path d="M250.0 164H691.1q4 0 4 4V176q0 4 -4 4H250.0Z" fill="#6b6b6b"/>
+<text x="703.1" y="177.0" fill="#9c9c9c" font-size="12" text-anchor="start" font-weight="400">97%</text>
+<path d="M250.0 182H690.9q4 0 4 4V194q0 4 -4 4H250.0Z" fill="#338ced"/>
+<text x="702.9" y="195.0" fill="#efefef" font-size="12" text-anchor="start" font-weight="600">97%</text>
+<text x="24.0" y="239.0" fill="#efefef" font-size="14" text-anchor="start" font-weight="600">Wrong company</text>
+<path d="M250.0 216H266.1q4 0 4 4V228q0 4 -4 4H250.0Z" fill="#6b6b6b"/>
+<text x="278.1" y="229.0" fill="#9c9c9c" font-size="12" text-anchor="start" font-weight="400">4%</text>
+<path d="M250.0 234H706.0q4 0 4 4V246q0 4 -4 4H250.0Z" fill="#338ced"/>
+<text x="718.0" y="247.0" fill="#efefef" font-size="12" text-anchor="start" font-weight="600">100%</text>
+<text x="24.0" y="291.0" fill="#efefef" font-size="14" text-anchor="start" font-weight="600">Real quote, wrong fact</text>
+<path d="M250.0 268H515.5q4 0 4 4V280q0 4 -4 4H250.0Z" fill="#6b6b6b"/>
+<text x="527.5" y="281.0" fill="#9c9c9c" font-size="12" text-anchor="start" font-weight="400">59%</text>
+<path d="M250.0 286H529.2q4 0 4 4V298q0 4 -4 4H250.0Z" fill="#338ced"/>
+<text x="541.2" y="299.0" fill="#efefef" font-size="12" text-anchor="start" font-weight="600">62%</text>
+<text x="24.0" y="343.0" fill="#efefef" font-size="14" text-anchor="start" font-weight="600">One strength left out</text>
+<text x="258.0" y="333.0" fill="#9c9c9c" font-size="12" text-anchor="start" font-weight="400">0%</text>
+<text x="258.0" y="351.0" fill="#efefef" font-size="12" text-anchor="start" font-weight="600">0%</text>
+<line x1="250" x2="250" y1="104" y2="364" stroke="#474747"/>
+</svg>

@@ -7,6 +7,19 @@ An AI model reads the label and must quote the exact words behind every value it
 quote, number, unit and drug code against the label. Records that pass are released. Records that fail go to a review queue (the dead-letter
 queue) with the rule that stopped them.
 
+```mermaid
+flowchart TD
+  PDF["FDA label (PDF)"] --> TEXT["Read the text"]
+  TEXT --> AI["AI model finds each value and quotes the words behind it"]
+  AI --> CHECK{"Rules check every quote, number, unit and code (no AI)"}
+  CHECK -->|"everything passes"| FULL["Released in full"]
+  CHECK -->|"only the doses fail"| PART["Released without doses, marked DOSES MISSING"]
+  CHECK -->|"anything else fails"| HELD["Held back, with the rule that stopped it"]
+  TEXT -->|"cannot be read"| HELD
+  HELD --> PERSON["A person corrects it"]
+  PERSON -->|"checked again"| CHECK
+```
+
 It is built for work where a wrong value that looks right does real harm, such as `mg` in place of `mcg`. The project also measures how often
 that still happens, by scoring its output against the structured data the FDA labels are published with.
 
@@ -21,7 +34,24 @@ model read 150 test labels chosen in advance:
 | **Released with a wrong value** | **6 of the 88 released** (6.8%; the target is under 1%) |
 | Released with something missing | 12 of the 88 released (13.6%; the target is 2%) |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/outcomes-dark.svg">
+  <img src="docs/images/outcomes-light.svg" alt="Stacked bars of what happened to each label. Main benchmark: 42% released in full, 16.7% released without doses, 41.3% held back. The target was 80% released in full. The other runs released between 27.5% and 38% in full.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/wrong-values-dark.svg">
+  <img src="docs/images/wrong-values-light.svg" alt="Rate of released records scored wrong, with 95% intervals. 6 of 88, 1 of 29, 2 of 27 and 1 of 17. No interval lies fully below the 1% target.">
+</picture>
+
+The runs used different labels, except the middle two, so a higher or lower dot does not show that one is better.
+
 The errors led to new rules, and a stress test then put 2,100 labels through the system without losing one. On 40 more unseen labels the model released 17, one of them scored wrong.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/planted-errors-dark.svg">
+  <img src="docs/images/planted-errors-light.svg" alt="Share of planted errors caught by the old and new rules. Twelve kinds: 100% and 100%. A product left out: 97% and 97%. Wrong company: 4% and 100%. Real quote with the wrong fact: 59% and 62%. One strength left out: 0% and 0%.">
+</picture>
 
 Read by hand, five of the six are real errors, and one matches the label. See [the results](docs/RESULTS.md), [what they can support](docs/LIMITATIONS.md),
 [the plan](docs/PLAN.md), or [run it yourself](docs/RUN-LOCAL.md).

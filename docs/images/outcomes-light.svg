@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 354" width="800" height="354" role="img" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title>Most labels still need a person</title>
+<rect width="800" height="354" rx="8" fill="#ffffff"/>
+<text x="24.0" y="34.0" fill="#191919" font-size="18" text-anchor="start" font-weight="600">Most labels still need a person</text>
+<text x="24.0" y="57.0" fill="#666666" font-size="14" text-anchor="start" font-weight="400">What happened to each label, as a share of the run</text>
+<rect x="24.0" y="77" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="42.0" y="88.0" fill="#666666" font-size="13" text-anchor="start" font-weight="400">Released in full</text>
+<rect x="179.2" y="77" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="197.2" y="88.0" fill="#666666" font-size="13" text-anchor="start" font-weight="400">Released without doses, and marked so</text>
+<rect x="485.6" y="77" width="12" height="12" rx="3" fill="#00b894"/>
+<text x="503.6" y="88.0" fill="#666666" font-size="13" text-anchor="start" font-weight="400">Held back for a person</text>
+<text x="24.0" y="147.0" fill="#191919" font-size="14" text-anchor="start" font-weight="600">Main benchmark</text>
+<text x="24.0" y="165.0" fill="#666666" font-size="12" text-anchor="start" font-weight="400">small model, 150 labels</text>
+<rect x="250.0" y="138" width="216.4" height="28" rx="4" fill="#257de0"/>
+<text x="258.0" y="157.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">42%</text>
+<rect x="468.4" y="138" width="84.7" height="28" rx="4" fill="#f47230"/>
+<text x="476.4" y="157.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">16.7%</text>
+<rect x="555.1" y="138" width="212.9" height="28" rx="4" fill="#00b894"/>
+<text x="563.1" y="157.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">41.3%</text>
+<text x="24.0" y="201.0" fill="#191919" font-size="14" text-anchor="start" font-weight="600">Same 50 labels</text>
+<text x="24.0" y="219.0" fill="#666666" font-size="12" text-anchor="start" font-weight="400">small model</text>
+<rect x="250.0" y="192" width="185.2" height="28" rx="4" fill="#257de0"/>
+<text x="258.0" y="211.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">36%</text>
+<rect x="437.2" y="192" width="112.4" height="28" rx="4" fill="#f47230"/>
+<text x="445.2" y="211.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">22%</text>
+<rect x="551.6" y="192" width="216.4" height="28" rx="4" fill="#00b894"/>
+<text x="559.6" y="211.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">42%</text>
+<text x="24.0" y="255.0" fill="#191919" font-size="14" text-anchor="start" font-weight="600">Same 50 labels</text>
+<text x="24.0" y="273.0" fill="#666666" font-size="12" text-anchor="start" font-weight="400">larger model</text>
+<rect x="250.0" y="246" width="195.6" height="28" rx="4" fill="#257de0"/>
+<text x="258.0" y="265.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">38%</text>
+<rect x="447.6" y="246" width="81.2" height="28" rx="4" fill="#f47230"/>
+<text x="455.6" y="265.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">16%</text>
+<rect x="530.8" y="246" width="237.2" height="28" rx="4" fill="#00b894"/>
+<text x="538.8" y="265.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">46%</text>
+<text x="24.0" y="309.0" fill="#191919" font-size="14" text-anchor="start" font-weight="600">After the new rules</text>
+<text x="24.0" y="327.0" fill="#666666" font-size="12" text-anchor="start" font-weight="400">small model, 40 other labels</text>
+<rect x="250.0" y="300" width="141.0" height="28" rx="4" fill="#257de0"/>
+<text x="258.0" y="319.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">27.5%</text>
+<rect x="393.0" y="300" width="76.0" height="28" rx="4" fill="#f47230"/>
+<text x="401.0" y="319.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">15%</text>
+<rect x="471.0" y="300" width="297.0" height="28" rx="4" fill="#00b894"/>
+<text x="479.0" y="319.0" fill="#ffffff" font-size="13" text-anchor="start" font-weight="600">57.5%</text>
+<line x1="666.0" x2="666.0" y1="126" y2="336" stroke="#191919" stroke-width="2" stroke-dasharray="4 4"/>
+<text x="666.0" y="120.0" fill="#191919" font-size="12" text-anchor="middle" font-weight="400">Target: 80% released in full</text>
+</svg>
